@@ -21,18 +21,31 @@ L'adresse IP s'imprime avec la configuration de l'imprimante (maintenir le bouto
 
 ## Installer
 
-Les installateurs sont produits par le workflow GitHub Actions **Applications de bureau** (`.github/workflows/desktop.yml`) : lancement à la main depuis l'onglet *Actions*, ou automatiquement sur un tag `v*` (brouillon de release).
+Les installateurs sont construits par GitHub Actions, workflow **Applications de bureau** (`.github/workflows/desktop.yml`) :
 
-| Système | Fichier | Remarque |
+- **à chaque push** qui modifie l'application (interface, Rust, dépendances) : onglet *Actions* → le run → section *Artifacts* → `MyLabelZebra-macOS` ou `MyLabelZebra-Windows` (archives ZIP, conservées 30 jours) ;
+- **pour une version** : passez `version` dans `package.json` (ex. `1.1.0`), commitez, puis poussez le tag correspondant. Le workflow vérifie que le tag et la version concordent et crée un **brouillon de release** avec les installateurs. Relisez-le puis publiez-le dans *Releases*.
+
+```bash
+git tag v1.1.0
+```
+
+```bash
+git push origin v1.1.0
+```
+
+- **à la main** : *Actions* → *Applications de bureau* → *Run workflow*.
+
+| Système | Fichier | Premier lancement (sans signature) |
 |---|---|---|
-| macOS 11+ (Apple Silicon et Intel) | `MyLabelZebra_x.y.z_universal.dmg` | Non signé : clic droit → *Ouvrir* la première fois |
-| Windows 10/11 | `MyLabelZebra_x.y.z_x64_en-US.msi` ou `…-setup.exe` | Non signé : SmartScreen → *Informations complémentaires* → *Exécuter quand même*. WebView2 est installé si besoin |
+| macOS 11+ (Apple Silicon et Intel) | `MyLabelZebra_x.y.z_universal.dmg` | Glisser l'app dans *Applications*, puis clic droit → *Ouvrir* → *Ouvrir*. Si macOS indique que l'app « est endommagée » : `xattr -cr /Applications/MyLabelZebra.app` dans le Terminal |
+| Windows 10/11 | `MyLabelZebra_x.y.z_x64-setup.exe` (sans droits administrateur) ou `MyLabelZebra_x.y.z_x64_fr-FR.msi` (déploiement en parc) | SmartScreen → *Informations complémentaires* → *Exécuter quand même*. WebView2 est installé si besoin |
 
 ### Signature (avant diffusion)
 
 Sans signature, macOS et Windows affichent des avertissements. Pour les supprimer :
 
-- **macOS** : compte Apple Developer, certificat *Developer ID Application*. Renseignez les secrets du dépôt `APPLE_CERTIFICATE` (p12 en base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, puis pour la notarisation `APPLE_ID`, `APPLE_PASSWORD` (mot de passe d'application) et `APPLE_TEAM_ID`. Le workflow les transmet déjà à la compilation.
+- **macOS** : compte Apple Developer (99 $/an), certificat *Developer ID Application*. Dans *Settings* → *Secrets and variables* → *Actions* du dépôt, ajoutez `APPLE_CERTIFICATE` (fichier .p12 en base64 : `base64 -i certificat.p12`), `APPLE_CERTIFICATE_PASSWORD` et `APPLE_SIGNING_IDENTITY` (ex. `Developer ID Application: Nom (TEAMID)`). Pour la notarisation, ajoutez aussi `APPLE_ID`, `APPLE_PASSWORD` (mot de passe pour app, créé sur appleid.apple.com) et `APPLE_TEAM_ID`. Le workflow les utilise dès qu'ils existent ; sans eux, l'app est signée « ad hoc ».
 - **Windows** : certificat de signature de code (OV/EV, ou Azure Trusted Signing). Voir la [documentation Tauri](https://tauri.app/distribute/sign/windows/) ; la configuration se fait dans `src-tauri/tauri.conf.json` (`bundle.windows`).
 
 ## Développer

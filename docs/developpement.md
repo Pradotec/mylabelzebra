@@ -125,4 +125,4 @@ Toute modification du format de `LabelDoc` (ou d’un élément) qui n’est pas
 
 `.github/workflows/ci.yml` : sur chaque push / pull request, Node 22 → `npm ci`, `npx tsc --noEmit`, `npm test`, `npm run build` (artefact `dist`), puis construction de l’image Docker et vérifications HTTP (`/healthz`, titre, repli SPA, cache des assets, `sw.js`, types MIME du manifeste et du worker `.mjs`). Un job Rust vérifie `cargo fmt`, `clippy` (Linux et code Windows de `mlz-printer`) et `cargo test`.
 
-`.github/workflows/desktop.yml` : installateurs macOS (universel) et Windows, à la main ou sur un tag `v*` (brouillon de release).
+`.github/workflows/desktop.yml` : installateurs macOS (universel) et Windows à chaque push qui modifie l’application (artefacts du run), à la main, ou sur un tag `v*` (brouillon de release, version vérifiée).
