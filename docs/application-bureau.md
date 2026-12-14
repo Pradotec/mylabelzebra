@@ -21,20 +21,31 @@ L'adresse IP s'imprime avec la configuration de l'imprimante (maintenir le bouto
 
 ## Installer
 
-Les installateurs sont construits par GitHub Actions, workflow **Applications de bureau** (`.github/workflows/desktop.yml`) :
+La dernière version se télécharge dans les **Releases** du dépôt (publiques).
 
-- **à chaque push** qui modifie l'application (interface, Rust, dépendances) : onglet *Actions* → le run → section *Artifacts* → `MyLabelZebra-macOS` ou `MyLabelZebra-Windows` (archives ZIP, conservées 30 jours) ;
-- **pour une version** : passez `version` dans `package.json` (ex. `1.1.0`), commitez, puis poussez le tag correspondant. Le workflow vérifie que le tag et la version concordent et crée un **brouillon de release** avec les installateurs. Relisez-le puis publiez-le dans *Releases*.
+Les installateurs sont construits par GitHub Actions, workflow **Applications de bureau** (`.github/workflows/desktop.yml`). Le dépôt a deux branches :
+
+- **`dev`, l'espace de travail** : chaque push qui modifie l'application (interface, Rust, dépendances) construit les installateurs pour les tester. Onglet *Actions* → le run → section *Artifacts* → `MyLabelZebra-macOS` ou `MyLabelZebra-Windows` (archives ZIP, conservées 30 jours).
+- **`main`, la branche des versions** : chaque push qui apporte une nouvelle `version` dans `package.json` publie automatiquement la **release publique** `v<version>` avec les installateurs macOS et Windows. La release n'est rendue publique qu'une fois les deux systèmes construits. Si la version a déjà une release, les installateurs sont construits sans nouvelle release (avertissement dans le run).
+
+Publier une version :
+
+1. sur `dev`, passez `"version"` de `package.json` à la nouvelle version (ex. `1.1.0`) et poussez. Vérifiez les installateurs du run ;
+2. fusionnez `dev` dans `main` (pull request `dev` → `main`, ou en local) :
 
 ```bash
-git tag v1.1.0
+git checkout main
 ```
 
 ```bash
-git push origin v1.1.0
+git merge --ff-only dev
 ```
 
-- **à la main** : *Actions* → *Applications de bureau* → *Run workflow*.
+```bash
+git push origin main
+```
+
+3. la release `v1.1.0` apparaît dans *Releases* une vingtaine de minutes plus tard.
 
 | Système | Fichier | Premier lancement (sans signature) |
 |---|---|---|

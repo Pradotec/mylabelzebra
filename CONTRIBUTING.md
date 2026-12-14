@@ -20,6 +20,11 @@ npm ci
 npm run dev       # http://localhost:5173
 ```
 
+## Branches
+
+- `dev` : espace de travail, cible des pull requests.
+- `main` : versions publiées. Une nouvelle `version` dans `package.json` arrivant sur `main` publie la release publique (installateurs macOS et Windows) : voir [docs/application-bureau.md](docs/application-bureau.md#installer).
+
 ## Avant une pull request
 
 ```bash
