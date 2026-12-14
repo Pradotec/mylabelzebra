@@ -14,6 +14,7 @@ import { generateJobsZpl } from './zpl/generate';
 import { CancelledError, isCancelled } from './progress';
 import type { QueueCtl } from './printQueue';
 import * as zebra from './zebra';
+import { isDesktop } from './platform';
 
 const S = () => useStore.getState();
 
@@ -299,7 +300,8 @@ async function zebraDevice(): Promise<zebra.ZebraDevice | null> {
 /** Message (traduit) d'une imprimante pas prête ou d'un état illisible */
 export function readinessMessage(r: zebra.Readiness): string {
   if (r.state === 'notReady') return t('Imprimante pas prête : {p}', { p: r.problems.map((p) => t(p)).join(', ') });
-  if (r.state === 'unknown') return t('État de l’imprimante illisible : Browser Print n’a pas renvoyé de réponse à ~HS.');
+  if (r.state === 'unknown')
+    return isDesktop() ? t('État de l’imprimante illisible : pas de réponse à ~HS.') : t('État de l’imprimante illisible : Browser Print n’a pas renvoyé de réponse à ~HS.');
   return '';
 }
 
@@ -332,7 +334,7 @@ export async function sendToZebra(zpl: string, advanceSerial = true): Promise<bo
       s.toast(readinessMessage(r), 'error');
       return false;
     }
-    if (r.state === 'unknown' && !window.confirm(readinessMessage(r) + '\n\n' + t('Envoyer quand même ?'))) return false;
+    if (r.state === 'unknown' && !r.unsupported && !window.confirm(readinessMessage(r) + '\n\n' + t('Envoyer quand même ?'))) return false;
     const saved = zebra.savedSettings(dev);
     const pre = zebra.settingsZpl({ darkness: saved.darkness, speed: saved.speed });
     await zebra.write(dev, pre + zpl, Math.max(20000, Math.ceil(zpl.length / 20000) * 1000));
@@ -501,7 +503,7 @@ export async function sendJobsToZebra(doc: LabelDoc, jobs: PrintJob[], o: { ctl?
     // 1. état de l'imprimante
     for (;;) {
       const r = await zebra.checkReady(dev);
-      if (r.state === 'ready' || (r.state === 'unknown' && forceUnknown)) break;
+      if (r.state === 'ready' || (r.state === 'unknown' && (forceUnknown || r.unsupported))) break;
       const d = await ask(readinessMessage(r), r.state === 'unknown');
       if (d === 'cancel') break outer;
       if (d === 'force') {

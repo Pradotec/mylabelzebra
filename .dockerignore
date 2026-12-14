@@ -22,3 +22,10 @@ docker-compose.yml
 README.md
 CONTRIBUTING.md
 LICENSE
+# Rust / application de bureau (non utilisés par l'image web)
+target
+crates
+src-tauri
+Cargo.toml
+Cargo.lock
+rustfmt.toml

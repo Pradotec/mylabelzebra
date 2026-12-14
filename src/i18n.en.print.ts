@@ -97,4 +97,16 @@ export const EN_PRINT: Record<string, string> = {
   'Aucun scan pour l’instant.': 'No scans yet.',
   'en cours…': 'in progress…',
   'Douchette USB (mode clavier, Entrée en fin de code) uniquement : la caméra n’est pas prise en charge.': 'USB barcode scanner only (keyboard mode, Enter after the code): the camera is not supported.',
+  // application de bureau : impression directe
+  'État de l’imprimante illisible : pas de réponse à ~HS.': 'Printer status unreadable: no response to ~HS.',
+  'Adresse invalide : saisissez une adresse IP ou un nom d’hôte, éventuellement suivi de « :port ».': 'Invalid address: enter an IP address or a host name, optionally followed by “:port”.',
+  'Imprimante du système': 'System printer',
+  'Réseau direct': 'Direct network',
+  'Recherche des imprimantes…': 'Looking for printers…',
+  'Aucune imprimante : ajoutez une imprimante réseau par son adresse, ou installez le pilote de l’imprimante USB.': 'No printer: add a network printer by its address, or install the USB printer’s driver.',
+  'Ajouter une imprimante réseau': 'Add a network printer',
+  'Nom (facultatif)': 'Name (optional)',
+  Ajouter: 'Add',
+  'Envoi direct en ZPL sur le port 9100, sans Zebra Browser Print. Les imprimantes du système (USB) reçoivent le ZPL en mode brut : utilisez le pilote ZDesigner ; leur état ne peut pas être lu.':
+    'ZPL is sent directly to port 9100, without Zebra Browser Print. System (USB) printers receive the ZPL in raw mode: use the ZDesigner driver; their status cannot be read.',
 };

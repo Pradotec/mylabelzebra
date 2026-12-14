@@ -15,6 +15,8 @@ Guide complet de l’éditeur d’étiquettes MyLabelZebra. Retour au [README du
 9. [Intégration](integration.md) — piloter l’impression depuis un autre outil par lien ou `window.postMessage`, liens pré-remplis.
 10. [FAQ et dépannage](faq.md) — Browser Print non détecté, HTTPS, stockage plein, accents CSV, impression décalée…
 11. [Développement](developpement.md) — structure du code, tests, architecture de rendu écran / image / SVG / ZPL.
+12. [Application de bureau](application-bureau.md) — macOS et Windows : impression Zebra directe (réseau, imprimante du système), installateurs, signature.
+13. [Migration vers Rust](migration-rust.md) — analyse, répartition JS / Rust, feuille de route (bureau, cœur partagé, WebAssembly).
 
 ## Conventions de ce guide
 

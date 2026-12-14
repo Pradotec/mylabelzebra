@@ -4,6 +4,8 @@
 
 Vite 5, React 18, TypeScript 5 (strict), zustand (état), Konva / react-konva (édition), bwip-js (codes-barres), jsPDF et JSZip (PDF, ZIP), PapaParse (CSV), SheetJS `xlsx` 0.20.3 (Excel/ODS), pdf.js (PDF transporteur), lucide-react (icônes). Tests : Vitest 2 + happy-dom + @napi-rs/canvas.
 
+Application de bureau : Tauri 2 (`src-tauri/`) et crates Rust (`crates/`) — voir [application-bureau.md](application-bureau.md) et la feuille de route [migration-rust.md](migration-rust.md).
+
 ## Commandes
 
 ```bash
@@ -33,7 +35,9 @@ src/
 ├── export.ts               PNG/JPG, PDF, ZIP, SVG, planches, impression navigateur, miniatures
 ├── prompts.ts              champs {{?…}} : options et validation
 ├── remote.ts, urlParams.ts impression pilotée (lien, postMessage) et liens pré-remplis
-├── zebra.ts                client Zebra Browser Print (/available, /default, /write, /read)
+├── zebra.ts                imprimantes Zebra : Browser Print (/available, /default, /write, /read),
+│                           envoi direct réseau / système dans l'application de bureau
+├── platform.ts             navigateur ou application de bureau (Tauri) : seul point d'appel au natif
 ├── sscc.ts                 compteur SSCC sans doublon (verrou, journal)
 ├── food.ts, nutrition.ts   conformité INCO, tableau nutritionnel
 ├── pictos.ts               bibliothèque de pictogrammes personnels
@@ -119,4 +123,6 @@ Toute modification du format de `LabelDoc` (ou d’un élément) qui n’est pas
 
 ## Intégration continue
 
-`.github/workflows/ci.yml` : sur chaque push / pull request, Node 22 → `npm ci`, `npx tsc --noEmit`, `npm test`, `npm run build` (artefact `dist`), puis construction de l’image Docker et vérifications HTTP (`/healthz`, titre, repli SPA, cache des assets, `sw.js`, types MIME du manifeste et du worker `.mjs`).
+`.github/workflows/ci.yml` : sur chaque push / pull request, Node 22 → `npm ci`, `npx tsc --noEmit`, `npm test`, `npm run build` (artefact `dist`), puis construction de l’image Docker et vérifications HTTP (`/healthz`, titre, repli SPA, cache des assets, `sw.js`, types MIME du manifeste et du worker `.mjs`). Un job Rust vérifie `cargo fmt`, `clippy` (Linux et code Windows de `mlz-printer`) et `cargo test`.
+
+`.github/workflows/desktop.yml` : installateurs macOS (universel) et Windows, à la main ou sur un tag `v*` (brouillon de release).

@@ -1,8 +1,15 @@
 /**
- * Client Zebra Browser Print (service local installé par Zebra).
- * Points d'accès : /available, /default, /write, /read sur http://127.0.0.1:9100 ou https://127.0.0.1:9101.
+ * Imprimantes Zebra.
+ *
+ * - Navigateur : client Zebra Browser Print (service local installé par Zebra). Points
+ *   d'accès : /available, /default, /write, /read sur http://127.0.0.1:9100 ou https://127.0.0.1:9101.
+ * - Application de bureau : en plus, envoi direct sans Browser Print (crate Rust
+ *   `mlz-printer`) aux imprimantes réseau (TCP, port 9100) ajoutées par leur adresse et
+ *   aux imprimantes du système (file Windows / CUPS en mode brut). Ces imprimantes ont
+ *   `provider: 'mlz-native'` ; leur `uid` est `tcp://hôte:port` ou `spool://nom`.
  */
 import { prefGet, prefSet } from './storage';
+import { isDesktop, nativePrinters, type SystemPrinter } from './platform';
 
 export interface ZebraDevice {
   name: string;
@@ -62,7 +69,77 @@ async function call(path: string, init?: RequestInit, ms?: number): Promise<Resp
 
 export class BrowserPrintMissing extends Error {}
 
+// ---------- imprimantes directes (application de bureau) ----------
+
+export const NATIVE_PROVIDER = 'mlz-native';
+export const isNative = (d: ZebraDevice) => d.provider === NATIVE_PROVIDER;
+/** imprimante du système : écriture seule, l'état ne peut pas être lu */
+export const isSpool = (d: ZebraDevice) => isNative(d) && d.uid.startsWith('spool://');
+
+export interface NetworkPrinter {
+  name: string;
+  host: string;
+  port: number;
+}
+
+const NET_KEY = 'zebra.network';
+export const networkPrinters = () => prefGet<NetworkPrinter[]>(NET_KEY, []);
+const hostPart = (h: string) => (h.includes(':') ? `[${h}]` : h);
+export const networkUid = (p: Pick<NetworkPrinter, 'host' | 'port'>) => `tcp://${hostPart(p.host)}:${p.port}`;
+
+export function networkDevice(p: NetworkPrinter): ZebraDevice {
+  return { name: p.name || `${p.host}:${p.port}`, uid: networkUid(p), connection: 'network', deviceType: 'printer', provider: NATIVE_PROVIDER };
+}
+
+export function spoolDevice(p: SystemPrinter): ZebraDevice {
+  return { name: p.name, uid: p.uid, connection: 'system', deviceType: 'printer', provider: NATIVE_PROVIDER };
+}
+
+/**
+ * Adresse saisie → hôte et port : « 192.168.1.50 », « zebra.local:6101 »,
+ * « fe80::1 », « [fe80::1]:9100 ». Port par défaut : 9100. null si invalide.
+ */
+export function parseNetworkAddress(input: string): { host: string; port: number } | null {
+  const s = input.trim().replace(/^tcp:\/\//i, '').replace(/\/+$/, '');
+  let host = s;
+  let port = 9100;
+  const v6 = /^\[([0-9a-f:.]+)\](?::(\d+))?$/i.exec(s);
+  if (v6) {
+    host = v6[1];
+    if (v6[2]) port = +v6[2];
+  } else if ((s.match(/:/g) ?? []).length === 1) {
+    const i = s.indexOf(':');
+    host = s.slice(0, i);
+    if (!/^\d+$/.test(s.slice(i + 1))) return null;
+    port = +s.slice(i + 1);
+  }
+  if (!host || !/^[a-z0-9._:-]+$/i.test(host) || host.length > 253) return null;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return { host, port };
+}
+
+/** Ajoute (ou renomme) une imprimante réseau ; lève une erreur si l'adresse est invalide. */
+export function addNetworkPrinter(name: string, address: string): ZebraDevice {
+  const a = parseNetworkAddress(address);
+  if (!a) throw new Error('Adresse invalide');
+  const p: NetworkPrinter = { name: name.trim(), ...a };
+  const list = networkPrinters().filter((x) => networkUid(x) !== networkUid(p));
+  prefSet(NET_KEY, [...list, p]);
+  return networkDevice(p);
+}
+
+export function removeNetworkPrinter(uid: string) {
+  prefSet(
+    NET_KEY,
+    networkPrinters().filter((x) => networkUid(x) !== uid),
+  );
+  if (lastPrinter()?.uid === uid) rememberPrinter(null);
+}
+
+// ---------- Browser Print (et choix selon la plateforme) ----------
+
 export async function isAvailable(): Promise<boolean> {
+  if (isDesktop()) return true;
   try {
     await call('/default?type=printer', undefined, 1500);
     return true;
@@ -72,6 +149,16 @@ export async function isAvailable(): Promise<boolean> {
 }
 
 export async function getDefaultPrinter(): Promise<ZebraDevice | null> {
+  if (isDesktop()) {
+    // Browser Print reste utilisable s'il est installé ; sinon, première imprimante réseau
+    const bp = await browserPrintDefault().catch(() => null);
+    const net = networkPrinters()[0];
+    return bp ?? (net ? networkDevice(net) : null);
+  }
+  return browserPrintDefault();
+}
+
+async function browserPrintDefault(): Promise<ZebraDevice | null> {
   try {
     const r = await call('/default?type=printer');
     const txt = await r.text();
@@ -83,8 +170,17 @@ export async function getDefaultPrinter(): Promise<ZebraDevice | null> {
 }
 
 export async function listPrinters(): Promise<ZebraDevice[]> {
+  if (isDesktop()) {
+    const [sys, bp] = await Promise.all([nativePrinters.system().catch(() => [] as SystemPrinter[]), browserPrintList(2500).catch(() => [] as ZebraDevice[])]);
+    const all = [...networkPrinters().map(networkDevice), ...sys.map(spoolDevice), ...bp];
+    return all.filter((d, i) => all.findIndex((x) => x.uid === d.uid) === i);
+  }
+  return browserPrintList();
+}
+
+async function browserPrintList(ms = 6000): Promise<ZebraDevice[]> {
   try {
-    const r = await call('/available', undefined, 6000);
+    const r = await call('/available', undefined, ms);
     const j = await r.json();
     return ((j.printer || []) as ZebraDevice[]).filter(Boolean);
   } catch {
@@ -93,6 +189,7 @@ export async function listPrinters(): Promise<ZebraDevice[]> {
 }
 
 export async function write(device: ZebraDevice, data: string, ms = 20000): Promise<void> {
+  if (isNative(device)) return nativePrinters.write(device.uid, data, ms);
   const r = await call('/write', { method: 'POST', body: JSON.stringify({ device, data }), headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }, ms);
   if (!r.ok) throw new Error('Erreur d’envoi (' + r.status + ')');
 }
@@ -118,12 +215,17 @@ export async function sendRaw(data: string): Promise<ZebraDevice> {
 }
 
 export async function read(device: ZebraDevice): Promise<string> {
+  // envoi direct : la réponse est lue par query()
+  if (isNative(device)) return '';
   const r = await call('/read', { method: 'POST', body: JSON.stringify({ device }), headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }, 5000);
   return r.text();
 }
 
 /** Envoie une commande puis lit la réponse (plusieurs tentatives) */
 export async function query(device: ZebraDevice, cmd: string, tries = 6): Promise<string> {
+  if (isSpool(device)) return '';
+  // réseau direct : écriture et lecture sur la même connexion (fin de réponse au silence)
+  if (isNative(device)) return nativePrinters.query(device.uid, cmd, 1500 + tries * 250);
   await write(device, cmd);
   let acc = '';
   for (let i = 0; i < tries; i++) {
@@ -181,8 +283,11 @@ export type Readiness =
   | { state: 'ready'; status: PrinterStatus }
   /** l'imprimante signale un problème (problems : textes français) */
   | { state: 'notReady'; status: PrinterStatus; problems: string[] }
-  /** état illisible : pas de réponse exploitable à ~HS */
-  | { state: 'unknown'; error?: string };
+  /**
+   * état illisible : pas de réponse exploitable à ~HS. `unsupported` : l'imprimante ne
+   * peut pas être interrogée (file d'impression du système) — l'envoi se fait sans demander.
+   */
+  | { state: 'unknown'; error?: string; unsupported?: boolean };
 
 /**
  * Vérifie que l'imprimante est prête (~HS). Ne lève pas : une erreur de lecture donne
@@ -190,6 +295,7 @@ export type Readiness =
  * tête ouverte, ruban) ; aucun autre état n'est déduit.
  */
 export async function checkReady(device: ZebraDevice): Promise<Readiness> {
+  if (isSpool(device)) return { state: 'unknown', unsupported: true };
   let status: PrinterStatus;
   try {
     status = await getStatus(device);

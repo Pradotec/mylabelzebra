@@ -27,6 +27,7 @@
 - **Impression et export** : Zebra Browser Print (choix de l’imprimante, lecture des réglages, état), ZPL natif (texte, codes, formes) ou tout en image `^GFA`, PDF, PNG, JPG, SVG, planches A4/Letter (Avery) avec calibrage, rouleaux de 2 ou 3 étiquettes de front, aperçu thermique, historique d’impression avec réimpression à l’identique.
 - **Outils** : visionneuse et vérificateur ZPL (conversion en étiquette modifiable), étiquettes transporteur (ZPL tel quel, PDF/images convertis en ZPL), générateurs de code-barres et de QR code.
 - **Intégration** : impression pilotée par un lien (`?modele=…&data=…&imprimer=zebra`) ou par `window.postMessage`, avec confirmation à la première utilisation.
+- **Application de bureau** macOS et Windows (Tauri) : même interface, impression Zebra directe sur le réseau (port 9100) ou par l’imprimante du système, sans Browser Print — voir [docs/application-bureau.md](docs/application-bureau.md).
 - **16 modèles** prêts à l’emploi, formats Zebra, Rollo, DYMO, Brother, logistique et ronds ; PWA utilisable hors ligne ; interface en français et en anglais ; adaptée au mobile.
 
 ## Démarrage rapide
@@ -119,6 +120,8 @@ Le guide complet (en français) est dans [`docs/`](docs/README.md) :
 | Intégration (lien, postMessage) | [docs/integration.md](docs/integration.md) |
 | FAQ et dépannage | [docs/faq.md](docs/faq.md) |
 | Développement | [docs/developpement.md](docs/developpement.md) |
+| Application de bureau (macOS, Windows) | [docs/application-bureau.md](docs/application-bureau.md) |
+| Migration vers Rust (analyse, feuille de route) | [docs/migration-rust.md](docs/migration-rust.md) |
 
 ## Contribuer
 

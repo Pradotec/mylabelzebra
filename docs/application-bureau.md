@@ -1,0 +1,71 @@
+# Application de bureau (macOS, Windows)
+
+MyLabelZebra existe aussi en application de bureau. C'est **la même interface** que la version web, dans une fenêtre native ([Tauri 2](https://tauri.app)), avec en plus :
+
+- **l'impression Zebra sans Browser Print** :
+  - **imprimantes réseau** : envoi direct du ZPL sur le port 9100, état (`~HS`) et réglages (`~HI`, `^HH`) lus sur la même connexion ;
+  - **imprimantes du système** (USB avec pilote ZDesigner, files CUPS sur macOS) : envoi en mode brut. Le système ne relaie pas les réponses de l'imprimante : l'état n'est pas vérifié et l'impression part sans confirmation ;
+  - Zebra Browser Print reste utilisable s'il est installé : ses imprimantes s'ajoutent à la liste ;
+- **les fichiers enregistrés où vous voulez** : chaque téléchargement (ZPL, PDF, PNG, JSON…) ouvre la boîte « Enregistrer sous » du système ;
+- **les liens externes** (aide Zebra, documentation) s'ouvrent dans votre navigateur.
+
+Tout le reste (éditeur, données, codes-barres, exports, historique, SSCC) fonctionne exactement comme dans la version web, et les données restent sur l'ordinateur.
+
+## Utiliser une imprimante réseau
+
+1. **Imprimer** → *Réglages Zebra* (ou *Options* → *Imprimante Zebra…*).
+2. Dans *Ajouter une imprimante réseau*, saisissez un nom (facultatif) et l'adresse de l'imprimante : `192.168.1.50`, `zebra-quai1.local` ou `192.168.1.50:6101` (port 9100 par défaut).
+3. **Ajouter** : l'imprimante est sélectionnée. **Vérifier l'état** doit afficher *Prête*.
+
+L'adresse IP s'imprime avec la configuration de l'imprimante (maintenir le bouton FEED quelques secondes sur la plupart des modèles). Donnez-lui une adresse fixe (réservation DHCP) pour ne pas avoir à la ressaisir.
+
+## Installer
+
+Les installateurs sont produits par le workflow GitHub Actions **Applications de bureau** (`.github/workflows/desktop.yml`) : lancement à la main depuis l'onglet *Actions*, ou automatiquement sur un tag `v*` (brouillon de release).
+
+| Système | Fichier | Remarque |
+|---|---|---|
+| macOS 11+ (Apple Silicon et Intel) | `MyLabelZebra_x.y.z_universal.dmg` | Non signé : clic droit → *Ouvrir* la première fois |
+| Windows 10/11 | `MyLabelZebra_x.y.z_x64_en-US.msi` ou `…-setup.exe` | Non signé : SmartScreen → *Informations complémentaires* → *Exécuter quand même*. WebView2 est installé si besoin |
+
+### Signature (avant diffusion)
+
+Sans signature, macOS et Windows affichent des avertissements. Pour les supprimer :
+
+- **macOS** : compte Apple Developer, certificat *Developer ID Application*. Renseignez les secrets du dépôt `APPLE_CERTIFICATE` (p12 en base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, puis pour la notarisation `APPLE_ID`, `APPLE_PASSWORD` (mot de passe d'application) et `APPLE_TEAM_ID`. Le workflow les transmet déjà à la compilation.
+- **Windows** : certificat de signature de code (OV/EV, ou Azure Trusted Signing). Voir la [documentation Tauri](https://tauri.app/distribute/sign/windows/) ; la configuration se fait dans `src-tauri/tauri.conf.json` (`bundle.windows`).
+
+## Développer
+
+Prérequis : Node 22.13+, [Rust](https://rustup.rs) stable, et les dépendances système de Tauri ([liste par système](https://tauri.app/start/prerequisites/)) : Xcode Command Line Tools sur macOS, Visual Studio Build Tools (C++) et WebView2 sur Windows, `libwebkit2gtk-4.1-dev` et `libgtk-3-dev` sous Linux.
+
+```bash
+npm ci
+npm run desktop:dev      # fenêtre de l'application + rechargement à chaud de l'interface
+npm run desktop:build    # installateurs du système courant dans target/release/bundle/
+cargo test --workspace   # tests Rust
+```
+
+Organisation :
+
+```
+Cargo.toml                  espace de travail Rust
+crates/mlz-printer/         envoi direct : TCP 9100 (écriture + lecture), file système en mode brut
+                            (Windows : spouleur, type RAW ; macOS/Linux : lp -o raw)
+src-tauri/
+├── tauri.conf.json         fenêtre, CSP, installateurs
+├── capabilities/           permissions de la fenêtre
+└── src/lib.rs              commandes : printers_system, printer_write, printer_query, save_file
+src/platform.ts             détection de l'application et appels aux commandes natives
+```
+
+Règle : le code de l'interface ne teste jamais Tauri directement, il passe par `src/platform.ts`. Les modules `@tauri-apps/*` sont chargés à la demande : la version web n'en télécharge rien. Les tests `src/zebraNative.test.ts` simulent le côté natif (`mockIPC`).
+
+## Limites actuelles
+
+- Ouvrir un fichier `.mlz.json` par double-clic (association de fichiers) n'est pas encore géré : utilisez *Options* → *Importer une étiquette*.
+- Pas de mise à jour automatique : installez la nouvelle version par-dessus l'ancienne. Les étiquettes enregistrées sont conservées (stockage de la fenêtre de l'application).
+- Les étiquettes enregistrées dans le navigateur ne sont pas reprises automatiquement par l'application (stockages séparés) : *Exporter l'étiquette* dans l'un, *Importer une étiquette* dans l'autre.
+- L'impression « Cet ordinateur » utilise l'impression de la fenêtre : à vérifier sur chaque système avant diffusion.
+
+La suite du chantier (cœur Rust partagé avec la version web) est décrite dans [migration-rust.md](migration-rust.md).

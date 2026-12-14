@@ -10,6 +10,7 @@ import { testPrint, sheetPages } from '../export';
 import { startJob, listHistory, clearHistory, deleteHistory, reprint, resumeHistory, isIncomplete, plannedCount, historyDocForEditing, JOB_LABELS, MAX_HISTORY, type HistoryEntry } from '../jobs';
 import { useQueue, isActive } from '../printQueue';
 import * as zebra from '../zebra';
+import { isDesktop } from '../platform';
 import { SHEETS, sheetById, sizeLabel } from '../sizes';
 import { SYMBOLOGIES, encodeBarcode, encodeQr, is2D } from '../render/codes';
 import { renderLabel, incoPrintSummary } from '../render/draw';
@@ -806,6 +807,27 @@ export function ZebraPanel() {
   const [settings, setSettings] = useState<zebra.PrinterSettings>(cur ? zebra.savedSettings(cur) : {});
   const [status, setStatus] = useState<zebra.PrinterStatus | null>(null);
   const [busy, setBusy] = useState('');
+  const desktop = isDesktop();
+  const [netName, setNetName] = useState('');
+  const [netAddr, setNetAddr] = useState('');
+
+  const addNetwork = () => {
+    try {
+      const dev = zebra.addNetworkPrinter(netName, netAddr);
+      setNetName('');
+      setNetAddr('');
+      setPrinters((ps) => [dev, ...ps.filter((p) => p.uid !== dev.uid)]);
+      choose(dev);
+    } catch {
+      st.toast(t('Adresse invalide : saisissez une adresse IP ou un nom d’hôte, éventuellement suivi de « :port ».'), 'error');
+    }
+  };
+  const removeNetwork = (p: zebra.ZebraDevice) => {
+    zebra.removeNetworkPrinter(p.uid);
+    setPrinters((ps) => ps.filter((x) => x.uid !== p.uid));
+    if (cur?.uid === p.uid) setCur(null);
+  };
+  const connLabel = (p: zebra.ZebraDevice) => (zebra.isNative(p) ? (zebra.isSpool(p) ? t('Imprimante du système') : t('Réseau direct')) : p.connection);
 
   const detect = async () => {
     setState('checking');
@@ -886,7 +908,7 @@ export function ZebraPanel() {
 
   return (
     <Modal title={t('Imprimante Zebra')} icon={<Printer size={20} />} onClose={closeModal}>
-      {state === 'checking' && <div className="hint">{t('Recherche de Zebra Browser Print…')}</div>}
+      {state === 'checking' && <div className="hint">{desktop ? t('Recherche des imprimantes…') : t('Recherche de Zebra Browser Print…')}</div>}
       {state === 'missing' && (
         <div>
           <p style={{ marginTop: 0 }}>
@@ -913,13 +935,33 @@ export function ZebraPanel() {
       {state === 'ok' && (
         <>
           <div className="sec-t">{t('Imprimantes')}</div>
-          {!printers.length && <div className="hint">{t('Browser Print est actif mais aucune imprimante n’est configurée.')}</div>}
+          {!printers.length && <div className="hint">{desktop ? t('Aucune imprimante : ajoutez une imprimante réseau par son adresse, ou installez le pilote de l’imprimante USB.') : t('Browser Print est actif mais aucune imprimante n’est configurée.')}</div>}
           {printers.map((p) => (
-            <button key={p.uid} className={'btn flat block' + (cur?.uid === p.uid ? ' accent' : '')} style={{ justifyContent: 'space-between', marginBottom: 4 }} onClick={() => choose(p)}>
-              <span>{p.name}</span>
-              <span style={{ fontSize: 12, opacity: 0.8 }}>{p.connection}</span>
-            </button>
+            <div key={p.uid} style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
+              <button className={'btn block ' + (cur?.uid === p.uid ? 'accent' : 'flat')} style={{ justifyContent: 'space-between', flex: 1 }} onClick={() => choose(p)} title={zebra.isNative(p) ? p.uid.replace(/^(tcp|spool):\/\//, '') : undefined}>
+                <span>{p.name}</span>
+                <span style={{ fontSize: 12, opacity: 0.8 }}>{connLabel(p)}</span>
+              </button>
+              {zebra.isNative(p) && !zebra.isSpool(p) && (
+                <button className="btn sm flat" title={t('Retirer')} aria-label={t('Retirer')} onClick={() => removeNetwork(p)}>
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
           ))}
+          {desktop && (
+            <div className="sec">
+              <div className="sec-t">{t('Ajouter une imprimante réseau')}</div>
+              <div className="row">
+                <input className="inp" placeholder={t('Nom (facultatif)')} value={netName} onChange={(e) => setNetName(e.target.value)} style={{ flex: 1 }} />
+                <input className="inp" placeholder="192.168.1.50:9100" value={netAddr} onChange={(e) => setNetAddr(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && netAddr.trim() && addNetwork()} style={{ flex: 1 }} />
+                <button className="btn sm" disabled={!netAddr.trim()} onClick={addNetwork}>
+                  <Plus size={14} /> {t('Ajouter')}
+                </button>
+              </div>
+              <div className="hint">{t('Envoi direct en ZPL sur le port 9100, sans Zebra Browser Print. Les imprimantes du système (USB) reçoivent le ZPL en mode brut : utilisez le pilote ZDesigner ; leur état ne peut pas être lu.')}</div>
+            </div>
+          )}
           <button className="btn sm flat" onClick={detect}>
             <RefreshCw size={14} /> {t('Actualiser')}
           </button>
@@ -927,10 +969,10 @@ export function ZebraPanel() {
             <div className="sec">
               <div className="sec-t">{t('Réglages de {p}', { p: cur.name })}</div>
               <div className="row">
-                <button className="btn sm" disabled={!!busy} onClick={read}>
+                <button className="btn sm" disabled={!!busy || zebra.isSpool(cur)} onClick={read}>
                   {t('Lire les réglages de l’imprimante')}
                 </button>
-                <button className="btn sm" disabled={!!busy} onClick={checkStatus}>
+                <button className="btn sm" disabled={!!busy || zebra.isSpool(cur)} onClick={checkStatus}>
                   {t('Vérifier l’état')}
                 </button>
               </div>

@@ -11,3 +11,6 @@ dist/
 !src/__fixtures__/*.mlz.json
 *.csv
 *.xlsx
+
+# Rust / application de bureau
+/target/

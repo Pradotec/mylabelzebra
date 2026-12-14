@@ -29,6 +29,14 @@ npm run build     # build de production
 docker build -t mylabelzebra .   # facultatif : l’image se construit
 ```
 
+Si vous modifiez le Rust (`crates/`, `src-tauri/`) :
+
+```bash
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
 La CI GitHub Actions (`.github/workflows/ci.yml`) exécute ces mêmes étapes et vérifie l’image Docker.
 
 ## Conventions

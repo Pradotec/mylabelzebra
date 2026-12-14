@@ -1,3 +1,5 @@
+import { isDesktop, saveFileNative } from './platform';
+
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
@@ -14,6 +16,14 @@ export function round(v: number, d = 2) {
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
+  // application de bureau : boîte « Enregistrer sous » du système (pas de dossier Téléchargements)
+  if (isDesktop()) {
+    saveFileNative(blob, filename).catch(async (e) => {
+      const [{ useStore }, { t }] = await Promise.all([import('./store'), import('./i18n')]);
+      useStore.getState().toast(t('Enregistrement impossible : {m}', { m: (e as Error).message }), 'error');
+    });
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

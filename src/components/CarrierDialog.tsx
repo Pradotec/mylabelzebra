@@ -115,7 +115,7 @@ async function printSelection() {
       toast(readinessMessage(r) + ' — ' + t('Rien n’a été envoyé.'), 'error');
       return;
     }
-    if (r.state === 'unknown') {
+    if (r.state === 'unknown' && !r.unsupported) {
       // lecture impossible parce que Browser Print ne répond pas : repli sur le téléchargement
       if (r.error && !(await zebra.isAvailable())) throw new zebra.BrowserPrintMissing();
       if (!window.confirm(readinessMessage(r) + '\n\n' + t('Envoyer quand même ?'))) return;
