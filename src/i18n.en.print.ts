@@ -103,6 +103,7 @@ export const EN_PRINT: Record<string, string> = {
   'Imprimante du système': 'System printer',
   'Réseau direct': 'Direct network',
   'Recherche des imprimantes…': 'Looking for printers…',
+  'Réglages Zebra…': 'Zebra settings…',
   'Aucune imprimante : ajoutez une imprimante réseau par son adresse, ou installez le pilote de l’imprimante USB.': 'No printer: add a network printer by its address, or install the USB printer’s driver.',
   'Ajouter une imprimante réseau': 'Add a network printer',
   'Nom (facultatif)': 'Name (optional)',

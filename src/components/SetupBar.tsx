@@ -9,6 +9,7 @@ import { BASE_DPI } from '../types';
 import { inToMm, mmToIn, round } from '../util';
 import { isNone } from '../render/draw';
 import { RollColumnsSetting } from './PropertiesPanel';
+import { isDesktop } from '../platform';
 
 const PRINTERS: { id: P; label: string }[] = [
   { id: 'computer', label: 'Cet ordinateur' },
@@ -62,7 +63,7 @@ export function SetupBar() {
                 st.set('modal', 'zebra');
               }}
             >
-              <Printer size={16} /> {t('Réglages Zebra / Browser Print…')}
+              <Printer size={16} /> {isDesktop() ? t('Réglages Zebra…') : t('Réglages Zebra / Browser Print…')}
             </button>
           </>
         )}
