@@ -600,7 +600,8 @@ export function Editor() {
     const target = e.target;
     if (target.name() !== 'el') return;
     const el = doc.elements.find((x) => x.id === target.id());
-    if (!el || el.locked) return;
+    // un élément verrouillé garde sa place, mais son contenu (texte, cellules) reste modifiable
+    if (!el) return;
     if (el.type === 'text') {
       useStore.setState({ editingTextId: el.id, selected: [el.id] });
     } else if (el.type === 'table') {

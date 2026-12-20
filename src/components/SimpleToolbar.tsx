@@ -345,7 +345,7 @@ function SelectionTools() {
       <button className="tb icon" title={t('Dupliquer (Ctrl+D)')} aria-label={t('Dupliquer')} onClick={st.duplicateSelected}>
         <CopyPlus size={17} />
       </button>
-      <button className="tb icon" title={t('Pivoter de 90°')} aria-label={t('Pivoter de 90°')} onClick={() => st.updateEls(ids, (e) => ({ rotation: ((e.rotation || 0) + 90) % 360 }))}>
+      <button className="tb icon" title={t('Pivoter de 90°')} aria-label={t('Pivoter de 90°')} disabled={locked} onClick={() => st.updateEls(ids, (e) => ({ rotation: ((e.rotation || 0) + 90) % 360 }))}>
         <RotateCw size={17} />
       </button>
       <Dropdown
@@ -373,7 +373,7 @@ function SelectionTools() {
           <Ungroup size={17} />
         </button>
       )}
-      <button className="tb icon danger" title={t('Supprimer (Suppr)')} aria-label={t('Supprimer')} onClick={st.removeSelected}>
+      <button className="tb icon danger" title={t('Supprimer (Suppr)')} aria-label={t('Supprimer')} disabled={locked} onClick={st.removeSelected}>
         <Trash2 size={17} />
       </button>
       <span className="sb-sep" />

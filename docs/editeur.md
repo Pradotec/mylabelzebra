@@ -66,7 +66,7 @@ L’ajustement est recalculé **pour chaque ligne de données**, à l’écran c
 ## Sélection et manipulation
 
 - Clic pour sélectionner, **Maj + clic** pour ajouter/retirer, rectangle de sélection, **Ctrl+A** pour tout sélectionner.
-- Déplacer, redimensionner, faire pivoter (aimantation tous les 45°), *Pivoter de 90°*, *Miroir horizontal* / *vertical*, *Réduire pour tenir dans l’étiquette*, *Verrouiller (empêche de déplacer)*, *Premier plan* / *Arrière-plan*.
+- Déplacer, redimensionner, faire pivoter (aimantation tous les 45°), *Pivoter de 90°*, *Miroir horizontal* / *vertical*, *Réduire pour tenir dans l’étiquette*, *Verrouiller la position* (l’élément ne peut plus être déplacé, redimensionné, pivoté ni supprimé, mais son contenu reste modifiable : double-clic ou Entrée sur un texte, cellules d’un tableau, valeur d’un code-barres, propriétés), *Premier plan* / *Arrière-plan*.
 - **Groupes** imbriqués : Ctrl+G / Ctrl+Maj+G ; **Alt + clic** sélectionne un élément à l’intérieur d’un groupe.
 - Panneau *Position et taille* : X, Y, largeur, hauteur, rotation, nom du calque.
 - Menu contextuel (clic droit ou appui long) : copier, coller, *Copier / Coller la mise en forme*, coller une image, dupliquer, supprimer, premier plan, *Avancer d’un plan*, *Reculer d’un plan*, arrière-plan, grouper / dégrouper, verrouiller, masquer / afficher, tout sélectionner, *Sélectionner les éléments du même type*, *Insérer* (estampille sanitaire, *Quantité estimée* — signe ℮ —, *Mes pictogrammes…*), *Conformité alimentaire…*, *Décaler* (gauche, haut, bas, droite).

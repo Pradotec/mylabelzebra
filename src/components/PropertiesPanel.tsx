@@ -327,7 +327,7 @@ function MultiCommon({ sel }: { sel: LabelElement[] }) {
         <div className="sec-t">{type === MIX ? t('Propriétés communes') : t('Disposition')}</div>
         <NumField label={t('Rotation')} suffix="°" decimals={1} step={1} value={numOr(same(sel, (e) => e.rotation || 0))} onChange={(v) => all({ rotation: ((v % 360) + 360) % 360 }, 'mrot')} />
         <TriCheck value={same(sel, (e) => !!e.locked)} onChange={(v) => all({ locked: v })}>
-          {t('Verrouiller (empêche de déplacer)')}
+          {t('Verrouiller la position (le contenu reste modifiable)')}
         </TriCheck>
       </div>
     </>
@@ -548,21 +548,26 @@ function Geometry({ el }: { el: LabelElement }) {
   return (
     <div className="sec">
       <div className="sec-t">{t('Position et taille')}</div>
+      {el.locked && (
+        <div className="hint">
+          <Lock size={12} style={{ verticalAlign: -1 }} /> {t('Position verrouillée : le contenu reste modifiable.')}
+        </div>
+      )}
       <div className="grid2">
-        <NumField label="X" suffix={unit} decimals={dec} step={unit === 'mm' ? 0.5 : 0.01} value={el.x * k} onChange={(v) => up(el.id, { x: v / k }, 'x')} />
-        <NumField label="Y" suffix={unit} decimals={dec} step={unit === 'mm' ? 0.5 : 0.01} value={el.y * k} onChange={(v) => up(el.id, { y: v / k }, 'y')} />
-        <NumField label={t('Largeur')} suffix={unit} decimals={dec} min={0.1} step={unit === 'mm' ? 0.5 : 0.01} value={el.w * k} onChange={(v) => up(el.id, { w: v / k }, 'w')} />
+        <NumField label="X" suffix={unit} decimals={dec} step={unit === 'mm' ? 0.5 : 0.01} disabled={el.locked} value={el.x * k} onChange={(v) => up(el.id, { x: v / k }, 'x')} />
+        <NumField label="Y" suffix={unit} decimals={dec} step={unit === 'mm' ? 0.5 : 0.01} disabled={el.locked} value={el.y * k} onChange={(v) => up(el.id, { y: v / k }, 'y')} />
+        <NumField label={t('Largeur')} suffix={unit} decimals={dec} min={0.1} step={unit === 'mm' ? 0.5 : 0.01} disabled={el.locked} value={el.w * k} onChange={(v) => up(el.id, { w: v / k }, 'w')} />
         <NumField
           label={t('Hauteur') + (autoH ? ' (auto)' : '')}
           suffix={unit}
           decimals={dec}
           min={0.1}
-          disabled={autoH}
+          disabled={autoH || el.locked}
           step={unit === 'mm' ? 0.5 : 0.01}
           value={h * k}
           onChange={(v) => up(el.id, { h: v / k }, 'h')}
         />
-        <NumField label={t('Rotation')} suffix="°" decimals={1} step={1} value={el.rotation} onChange={(v) => up(el.id, { rotation: ((v % 360) + 360) % 360 }, 'rot')} />
+        <NumField label={t('Rotation')} suffix="°" decimals={1} step={1} disabled={el.locked} value={el.rotation} onChange={(v) => up(el.id, { rotation: ((v % 360) + 360) % 360 }, 'rot')} />
         <label className="f">
           {t('Nom du calque')}
           <input className="inp" value={el.name || ''} placeholder={elementLabel(el)} onChange={(e) => up(el.id, { name: e.target.value }, 'name' + el.id)} onKeyDown={(e) => e.stopPropagation()} />
@@ -573,7 +578,7 @@ function Geometry({ el }: { el: LabelElement }) {
       </div>
       <AlignTools onAlign={(m) => alignEls([el], m, true)} />
       <Check checked={!!el.locked} onChange={(v) => up(el.id, { locked: v })}>
-        {t('Verrouiller (empêche de déplacer)')}
+        {t('Verrouiller la position (le contenu reste modifiable)')}
       </Check>
     </div>
   );

@@ -276,7 +276,7 @@ function useShortcuts() {
       // Entrée sur un bouton / lien focalisé : action du bouton, pas d'édition du texte sélectionné
       if (k === 'enter' && st.selected.length === 1 && !isInteractiveTarget(tg)) {
         const el = st.doc.elements.find((x) => x.id === st.selected[0]);
-        if (el?.type === 'text' && !el.locked) return e.preventDefault(), useStore.setState({ editingTextId: el.id });
+        if (el?.type === 'text') return e.preventDefault(), useStore.setState({ editingTextId: el.id });
       }
       const step = e.shiftKey ? 10 : 1;
       const arrows: Record<string, [number, number]> = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] };
