@@ -94,7 +94,18 @@ interface PanDrag {
 type Interaction = DragState | MarqueeState | GuideDrag | TableDrag | PanDrag | null;
 
 /** Zone de l'écran non couverte par les barres et panneaux flottants (px écran). */
-function freeArea(w: number, h: number, rightOpen: boolean, preview: boolean) {
+function freeArea(w: number, h: number, rightOpen: boolean, preview: boolean, simple?: { left: boolean; right: boolean; top: number }) {
+  if (simple) {
+    // interface simple : barres d'outils en haut (hauteur mesurée ; en aperçu, seule la
+    // vue reste affichée), panneaux d'outils à gauche et propriétés à droite s'ils sont ouverts
+    const t = simple.top + 16;
+    if (w <= 820 || preview) return { l: 15, r: w - 15, t, b: h - 76 };
+    let l = simple.left ? 352 : 28;
+    let r = w - (simple.right ? 336 : 28);
+    if (r - l < 260) l = 28;
+    if (r - l < 260) r = w - 28;
+    return { l, r, t, b: h - 76 };
+  }
   if (preview) return { l: 16, r: w - 16, t: 24, b: h - 80 };
   if (w <= 820) return { l: 15, r: w - 15, t: 110, b: h - 150 };
   // gauche : barre d'outils (112) + panneau propriétés/outils (292-300) + marge
@@ -106,6 +117,16 @@ function freeArea(w: number, h: number, rightOpen: boolean, preview: boolean) {
   if (r - l < 260) l = 120;
   if (r - l < 260) r = w - 128;
   return { l, r, t: 128, b: h - 84 };
+}
+
+/** Clé « l r hauteur » de l'interface simple (panneau à gauche, propriétés, hauteur des barres), '' sinon */
+function simpleKey(s: { layout: string; leftPanel: string | null; rightPanel: string | null; propsOpen: boolean; barH: number }) {
+  return s.layout === 'simple' ? `${+!!((s.leftPanel && s.leftPanel !== 'templates') || s.rightPanel)} ${+s.propsOpen} ${s.barH}` : '';
+}
+function simpleOf(key: string) {
+  if (!key) return undefined;
+  const [l, r, h] = key.split(' ');
+  return { left: l === '1', right: r === '1', top: +h };
 }
 
 function fitZoom(a: { l: number; r: number; t: number; b: number }, W: number, H: number) {
@@ -126,6 +147,7 @@ export function Editor() {
   const editingTextId = useStore((s) => s.editingTextId);
   const fitRequest = useStore((s) => s.fitRequest);
   const rightPanel = useStore((s) => s.rightPanel);
+  const simpleArea = useStore(simpleKey);
   const thermal = useStore((s) => s.thermal);
   const handActive = useStore((s) => s.hand || s.spaceHand);
 
@@ -144,7 +166,8 @@ export function Editor() {
   // décale l'étiquette quand un panneau latéral est ouvert (grand écran)
   // la place du panneau de propriétés (gauche) est toujours réservée pour éviter les sauts
   const rightOpen = !preview && !!rightPanel;
-  const area = freeArea(size.w, size.h, rightOpen, preview);
+  const simple = simpleOf(simpleArea);
+  const area = freeArea(size.w, size.h, rightOpen, preview, simple);
   const ox = Math.round(pan.x + area.l + (area.r - area.l - W * zoom) / 2);
   const oy = Math.round(pan.y + area.t + (area.b - area.t - H * zoom) / 2);
 
@@ -162,7 +185,7 @@ export function Editor() {
     const d = st.doc;
     const w = wrapRef.current?.clientWidth || window.innerWidth;
     const h = wrapRef.current?.clientHeight || window.innerHeight;
-    const a = freeArea(w, h, !st.preview && !!st.rightPanel, st.preview);
+    const a = freeArea(w, h, !st.preview && !!st.rightPanel, st.preview, simpleOf(simpleKey(st)));
     const fit = fitZoom(a, d.widthIn * BASE_DPI, d.heightIn * BASE_DPI);
     const z = d.zoom ? Math.min(d.zoom, fit) : fit;
     useStore.setState({ zoom: z, pan: { x: 0, y: 0 } });
@@ -172,11 +195,11 @@ export function Editor() {
   // ne tient plus dans la zone libre, on dézoome pour qu'aucun panneau ne la masque
   useEffect(() => {
     const st = useStore.getState();
-    const a = freeArea(size.w, size.h, rightOpen, preview);
+    const a = freeArea(size.w, size.h, rightOpen, preview, simple);
     const fit = fitZoom(a, W, H);
     if (st.zoom > fit + 1e-3) useStore.setState({ zoom: fit, pan: { x: 0, y: 0 } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rightOpen, preview, size.w, size.h, W, H]);
+  }, [rightOpen, preview, size.w, size.h, W, H, simpleArea]);
 
   const pixelScale = useMemo(() => {
     const raw = zoom * (window.devicePixelRatio || 1);

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Contrast, Hand, Minus, Plus, ChevronLeft, ChevronRight, Type, Barcode, QrCode, Database, MoreHorizontal, Shapes, Image as ImageIcon, Layers, LayoutTemplate, Hash, CalendarDays, ScanLine, Table2, BoxSelect, Copy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Type, Barcode, QrCode, Database, MoreHorizontal, Shapes, Image as ImageIcon, Layers, LayoutTemplate, Hash, CalendarDays, ScanLine, Table2, BoxSelect, Copy } from 'lucide-react';
 import { useStore, lastCopiedSystemText } from './store';
 import { isQuotaError, storageErrorMessage } from './storage';
 import { ProgressOverlay } from './components/Progress';
 import { TopBar } from './components/TopBar';
 import { SetupBar } from './components/SetupBar';
-import { LeftBar } from './components/LeftBar';
-import { RightBar } from './components/RightBar';
+import { LeftBar, LeftPanels } from './components/LeftBar';
+import { RightBar, RightPanels } from './components/RightBar';
+import { SimpleToolbar } from './components/SimpleToolbar';
 import { Editor } from './components/Editor';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { ZplViewer, openZplViewer } from './components/ZplViewer';
@@ -19,55 +20,13 @@ import { t, tc, onLangChange } from './i18n';
 import { addImageFile, addText, addQr, addBarcode, saveCurrent } from './actions';
 import { applyUrlParams } from './urlParams';
 import { applyRemoteUrl, installMessageApi } from './remote';
-import { BASE_DPI } from './types';
 import { pickFile } from './util';
-
-const PHYS = 96 / BASE_DPI; // zoom correspondant à la taille réelle (100 %)
+import { ZoomControls } from './components/ZoomControls';
 
 function ZoomBar() {
-  const zoom = useStore((s) => s.zoom);
-  const preview = useStore((s) => s.preview);
-  const thermal = useStore((s) => s.thermal);
-  const dpi = useStore((s) => s.doc.dpi);
-  const hand = useStore((s) => s.hand);
-  const spaceHand = useStore((s) => s.spaceHand);
-  const st = useStore.getState();
-  const pct = Math.round((zoom / PHYS) * 100);
   return (
     <div className="zoombar pill" role="toolbar" aria-label={t('Zoom')}>
-      <button className={'icon-btn flat sm' + (preview ? ' on' : '')} title={t('Mode aperçu (masque les outils)')} aria-label={t('Mode aperçu')} onClick={() => useStore.setState({ preview: !preview, selected: [], editingTextId: null })}>
-        {preview ? <EyeOff size={16} /> : <Eye size={16} />}
-      </button>
-      <button
-        className={'icon-btn flat sm' + (thermal ? ' on' : '')}
-        title={t('Aperçu thermique : rendu noir et blanc tel que l’imprimante l’imprimera ({dpi} dpi)', { dpi })}
-        aria-label={t('Aperçu thermique')}
-        aria-pressed={thermal}
-        onClick={() => useStore.setState({ thermal: !thermal })}
-      >
-        <Contrast size={16} />
-      </button>
-      <button
-        className={'icon-btn flat sm' + (hand || spaceHand ? ' on' : '')}
-        title={t('Déplacer la vue (H, ou maintenir Espace)')}
-        aria-label={t('Déplacer la vue (H, ou maintenir Espace)')}
-        aria-pressed={hand}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => useStore.setState({ hand: !useStore.getState().hand })}
-        onDoubleClick={() => useStore.setState((s) => ({ fitRequest: s.fitRequest + 1 }))}
-      >
-        <Hand size={16} />
-      </button>
-      <button className="icon-btn flat sm" aria-label={t('Zoom arrière')} onClick={() => st.setZoom(zoom / 1.2)}>
-        <Minus size={16} />
-      </button>
-      <input type="range" aria-label={t('Zoom')} min={10} max={800} value={pct} onChange={(e) => st.setZoom((+e.target.value / 100) * PHYS)} />
-      <button className="icon-btn flat sm" aria-label={t('Zoom avant')} onClick={() => st.setZoom(zoom * 1.2)}>
-        <Plus size={16} />
-      </button>
-      <button className="pct" title={t('Taille réelle (100 %)')} aria-label={t('Taille réelle (100 %)')} onClick={() => (st.setZoom(PHYS), useStore.setState({ pan: { x: 0, y: 0 } }))}>
-        {pct}%
-      </button>
+      <ZoomControls />
     </div>
   );
 }
@@ -434,6 +393,7 @@ export default function App() {
   const ready = useStore((s) => s.ready);
   const modal = useStore((s) => s.modal);
   const preview = useStore((s) => s.preview);
+  const layout = useStore((s) => s.layout);
   const [, force] = useState(0);
   useEffect(() => onLangChange(() => force((x) => x + 1)), []);
   useEffect(() => {
@@ -448,16 +408,26 @@ export default function App() {
   useShortcuts();
   if (!ready) return null;
   return (
-    <div className={preview ? 'preview-mode' : ''} style={{ position: 'absolute', inset: 0 }}>
+    <div className={(preview ? 'preview-mode ' : '') + 'layout-' + layout} style={{ position: 'absolute', inset: 0 }}>
       <Editor />
-      <TopBar />
-      <SetupBar />
-      <LeftBar />
-      <RightBar />
+      {layout === 'simple' ? (
+        <>
+          <SimpleToolbar />
+          <LeftPanels />
+          <RightPanels />
+        </>
+      ) : (
+        <>
+          <TopBar />
+          <SetupBar />
+          <LeftBar />
+          <RightBar />
+          <ZoomBar />
+          <MobileBar />
+        </>
+      )}
       <PropertiesPanel />
-      <ZoomBar />
       <RowBar />
-      <MobileBar />
       {modal === 'zpl' && <ZplViewer />}
       {modal === 'saved' && <SavedLabels />}
       {modal === 'help' && <HelpModal />}

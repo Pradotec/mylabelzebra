@@ -5,6 +5,7 @@ import { useQueue, pauseJob, resumeJob, forceJob, cancelJob, clearFinished, isAc
 import { listHistory, resumeHistory, isIncomplete, plannedCount, JOB_LABELS, type HistoryEntry, type JobKind } from '../jobs';
 import { getChunkSize, setChunkSize, DEFAULT_CHUNK } from '../actions';
 import { NumField } from './ui';
+import { useStore } from '../store';
 import { t, tc, getLang } from '../i18n';
 
 export const STATUS_LABELS: Record<QueueStatus, string> = {
@@ -144,7 +145,7 @@ export function PrintQueuePanel({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-label={t('File d’impression')}
       data-focus-outside-ok
-      style={{ position: 'fixed', right: 16, top: 70, width: 'min(400px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 90px)', zIndex: 85, boxShadow: 'var(--shadow-lg)' }}
+      style={{ position: 'fixed', right: 16, top: useStore.getState().layout === 'simple' ? 'calc(var(--sb-h, 100px) + 10px)' : 70, width: 'min(400px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 90px)', zIndex: 85, boxShadow: 'var(--shadow-lg)' }}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();

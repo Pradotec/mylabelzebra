@@ -37,6 +37,16 @@ export function RightBar() {
           {t('Visionneuse ZPL')}
         </button>
       </nav>
+      <RightPanels />
+    </>
+  );
+}
+
+/** Panneau de données ouvert (Données, Numérotation, Date), sans la barre latérale */
+export function RightPanels() {
+  const rightPanel = useStore((s) => s.rightPanel);
+  return (
+    <>
       {rightPanel === 'data' && <DataPanel />}
       {rightPanel === 'number' && <NumberPanel />}
       {rightPanel === 'date' && <DatePanel />}

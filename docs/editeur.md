@@ -4,6 +4,13 @@
 
 ## Interface
 
+Deux dispositions au choix, dans **Menu → Interface** (le choix est mémorisé) :
+
+- **Simple** (par défaut) : tout est dans deux barres d’outils en haut, les panneaux ne s’ouvrent qu’à la demande.
+  - *Ligne 1* : **Menu** (nouvelle étiquette, enregistrer, langue, interface…), *Mes étiquettes*, **Enregistrer**, annuler / rétablir ; **Texte**, **Code-barres**, **QR**, **Image**, **Forme**, **Tableau** ; **Modèles**, **Données** (données CSV/Excel, numérotation, dates, visionneuse ZPL, étiquettes transporteur), **Calques** ; à droite imprimante, taille de l’étiquette, **Imprimer** et file d’impression.
+  - *Ligne 2* : nom du document puis les réglages rapides de la sélection (texte, police, taille, gras, italique, alignement ; symbologie et valeur d’un code-barres ; dupliquer, pivoter, aligner, verrouiller, grouper, supprimer) et **Propriétés** pour tous les autres réglages ; à droite **Affichage** (aperçu, aperçu thermique, outil Main, grille) et le zoom.
+- **Complète** : l’interface d’origine, avec barres latérales, décrite ci-dessous.
+
 | Zone | Contenu |
 | --- | --- |
 | Barre du haut | annuler / rétablir, **Aide** (?), **Nouvelle étiquette**, nom du document, *Mes étiquettes* (dossier), **Enregistrer** (point orange = modifications non enregistrées), menu **Options** |

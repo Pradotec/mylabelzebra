@@ -13,6 +13,12 @@ import { onSsccChange, loadSscc } from './sscc';
 const HISTORY = 80;
 
 export type Printer = 'none' | 'computer' | 'zebra';
+/**
+ * Disposition de l'interface :
+ * - simple : barres d'outils en haut, panneaux ouverts à la demande (par défaut) ;
+ * - complete : barres latérales et panneau de propriétés toujours visible.
+ */
+export type UiLayout = 'simple' | 'complete';
 export type LeftPanel = null | 'templates' | 'layers' | 'shapes' | 'barcode' | 'qr' | 'table';
 export type RightPanel = null | 'data' | 'number' | 'date';
 export type Modal =
@@ -67,6 +73,12 @@ interface State {
   grid: GridPrefs;
   leftPanel: LeftPanel;
   rightPanel: RightPanel;
+  /** disposition de l'interface (mémorisée) */
+  layout: UiLayout;
+  /** interface simple : panneau des propriétés ouvert */
+  propsOpen: boolean;
+  /** interface simple : hauteur des barres d'outils du haut (px), mesurée */
+  barH: number;
   modal: Modal;
   editingTextId: string | null;
   imgVersion: number;
@@ -272,6 +284,9 @@ export const useStore = create<State & Actions>()((set, get) => ({
   grid: { ...defaultGrid, ...prefGet<Partial<GridPrefs>>('grid', {}) },
   leftPanel: null,
   rightPanel: null,
+  layout: prefGet<UiLayout>('layout', 'simple') === 'complete' ? 'complete' : 'simple',
+  propsOpen: false,
+  barH: 100,
   modal: null,
   editingTextId: null,
   imgVersion: 0,
@@ -558,6 +573,7 @@ export const useStore = create<State & Actions>()((set, get) => ({
   set(k, v) {
     set({ [k]: v } as unknown as State);
     if (k === 'printer') prefSet('printer', v);
+    if (k === 'layout') prefSet('layout', v);
   },
 
   setGrid(p) {

@@ -66,15 +66,17 @@ import { pickFile } from '../util';
 export function PropertiesPanel() {
   const st = useStore();
   const sel = st.doc.elements.filter((e) => st.selected.includes(e.id));
-  if (st.leftPanel) return null;
-  if (!sel.length) return <DocPanel />;
+  // interface simple : ouvert à la demande, à droite (les panneaux d'outils sont à gauche)
+  const simple = st.layout === 'simple';
+  if (simple ? !st.propsOpen : st.leftPanel) return null;
+  if (!sel.length) return <DocPanel onClose={simple ? () => st.set('propsOpen', false) : undefined} />;
   const el = sel.length === 1 ? sel[0] : undefined;
   return (
     <Panel
       className="props"
       title={el ? t(TYPE_LABELS[el.type]) : t('{n} éléments', { n: sel.length })}
       icon={<SlidersHorizontal size={16} />}
-      onClose={() => st.select([])}
+      onClose={() => (simple ? st.set('propsOpen', false) : st.select([]))}
       extra={el && <span style={{ fontSize: 12, color: 'var(--ink-3)', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{elementLabel(el)}</span>}
     >
       <ActionsRow sel={sel} />
@@ -159,7 +161,7 @@ function ActionsRow({ sel }: { sel: LabelElement[] }) {
   );
 }
 
-function AlignTools({ onAlign }: { onAlign: (mode: 'l' | 'c' | 'r' | 't' | 'm' | 'b') => void }) {
+export function AlignTools({ onAlign }: { onAlign: (mode: 'l' | 'c' | 'r' | 't' | 'm' | 'b') => void }) {
   return (
     <div className="row" style={{ gap: 2 }}>
       <button className="icon-btn flat sm" title={t('Aligner à gauche')} aria-label={t('Aligner à gauche')} onClick={() => onAlign('l')}>
@@ -184,7 +186,7 @@ function AlignTools({ onAlign }: { onAlign: (mode: 'l' | 'c' | 'r' | 't' | 'm' |
   );
 }
 
-function alignEls(sel: LabelElement[], mode: 'l' | 'c' | 'r' | 't' | 'm' | 'b', toLabel: boolean) {
+export function alignEls(sel: LabelElement[], mode: 'l' | 'c' | 'r' | 't' | 'm' | 'b', toLabel: boolean) {
   const st = useStore.getState();
   const ctx = { doc: st.doc, index: st.previewRow, row: st.doc.data?.rows[st.previewRow], resolve: true };
   const boxes = new Map(sel.map((e) => [e.id, aabb(e, elementHeight(e, ctx))]));
@@ -1426,10 +1428,10 @@ function MarkProps({ el }: { el: MarkEl }) {
 
 // ---------- Panneau à vide : document ----------
 
-function DocPanel() {
+function DocPanel({ onClose }: { onClose?: () => void }) {
   const report = useFoodReport();
   return (
-    <Panel className="props" title={t('Étiquette')} icon={<SlidersHorizontal size={16} />}>
+    <Panel className="props" title={t('Étiquette')} icon={<SlidersHorizontal size={16} />} onClose={onClose}>
       <div className="sec-t">{t('Insérer')}</div>
       <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
         <button className="btn sm" onClick={addHealthMark} title={t('Estampille sanitaire ovale (règl. CE 853/2004)')}>

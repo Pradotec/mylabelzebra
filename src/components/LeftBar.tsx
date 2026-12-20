@@ -63,12 +63,22 @@ export function LeftBar() {
           {t('Transport')}
         </button>
       </nav>
-      {st.leftPanel === 'barcode' && <BarcodePanel />}
-      {st.leftPanel === 'qr' && <QrPanel />}
-      {st.leftPanel === 'shapes' && <ShapePanel />}
-      {st.leftPanel === 'table' && <TablePanel />}
-      {st.leftPanel === 'layers' && <LayersPanel />}
-      {st.leftPanel === 'templates' && <TemplatesModal />}
+      <LeftPanels />
+    </>
+  );
+}
+
+/** Panneau d'outils ouvert (codes-barres, QR, formes, tableau, calques, modèles), sans la barre latérale */
+export function LeftPanels() {
+  const leftPanel = useStore((s) => s.leftPanel);
+  return (
+    <>
+      {leftPanel === 'barcode' && <BarcodePanel />}
+      {leftPanel === 'qr' && <QrPanel />}
+      {leftPanel === 'shapes' && <ShapePanel />}
+      {leftPanel === 'table' && <TablePanel />}
+      {leftPanel === 'layers' && <LayersPanel />}
+      {leftPanel === 'templates' && <TemplatesModal />}
     </>
   );
 }
