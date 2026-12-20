@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { X, Pipette } from 'lucide-react';
 import { t } from '../i18n';
 import { isNone } from '../render/draw';
@@ -59,19 +59,79 @@ export function Dropdown({
   const open = openP ?? openS;
   const setOpen = (o: boolean) => (onOpenChange ? onOpenChange(o) : setOpenS(o));
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   useClickOutside(open, () => setOpen(false), ref);
+  useMenuFit(open, menuRef);
   const pos: CSSProperties =
     align === 'right' ? { right: 0 } : align === 'center' ? { left: '50%', transform: 'translateX(-50%)' } : { left: 0 };
+  // clavier (bouton ou menu) : flèches haut / bas entre les entrées, Début / Fin ; Échap rend le focus au bouton
+  const onKeyDown = (e: RKeyboardEvent<HTMLDivElement>) => {
+    const m = menuRef.current;
+    if (!m) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      setOpen(false);
+      ref.current?.querySelector<HTMLElement>('button')?.focus();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const t = e.target as HTMLElement;
+    if (t.matches('input:not([type=checkbox]):not([type=radio]), select, textarea')) return;
+    const items = focusables(m);
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[next].focus();
+  };
   return (
-    <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }}>
+    <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }} onKeyDown={open ? onKeyDown : undefined}>
       {button(open, () => setOpen(!open))}
       {open && (
-        <div className={className} style={{ top: 'calc(100% + 8px)', ...pos, ...style }}>
+        <div ref={menuRef} className={className} style={{ top: 'calc(100% + 8px)', ...pos, ...style }}>
           {typeof children === 'function' ? children(() => setOpen(false)) : children}
         </div>
       )}
     </div>
   );
+}
+
+/** Marge minimale entre un menu et le bord de la fenêtre (px) */
+const MENU_MARGIN = 8;
+
+/**
+ * Garde un menu ouvert entièrement visible : décalage horizontal s'il dépasse à gauche ou
+ * à droite, largeur et hauteur limitées à la fenêtre (défilement interne au-delà).
+ * Recalculé quand la fenêtre change de taille ou que le contenu du menu change.
+ */
+export function useMenuFit(open: boolean, menuRef: React.RefObject<HTMLElement>) {
+  useLayoutEffect(() => {
+    const m = menuRef.current;
+    if (!open || !m) return;
+    const fit = () => {
+      m.style.translate = '';
+      m.style.maxWidth = '';
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = window.innerHeight;
+      const maxW = vw - 2 * MENU_MARGIN;
+      m.style.maxWidth = maxW + 'px';
+      const r = m.getBoundingClientRect();
+      let dx = 0;
+      if (r.right > vw - MENU_MARGIN) dx = vw - MENU_MARGIN - r.right;
+      if (r.left + dx < MENU_MARGIN) dx = MENU_MARGIN - r.left;
+      if (dx) m.style.translate = `${Math.round(dx)}px 0`;
+      m.style.maxHeight = Math.max(120, vh - r.top - MENU_MARGIN) + 'px';
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    // contenu chargé après l'ouverture (imprimantes détectées…) : nouveau calcul
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => requestAnimationFrame(fit)) : null;
+    mo?.observe(m, { childList: true, subtree: true, characterData: true });
+    return () => {
+      window.removeEventListener('resize', fit);
+      mo?.disconnect();
+    };
+  }, [open, menuRef]);
 }
 
 const FOCUSABLE =

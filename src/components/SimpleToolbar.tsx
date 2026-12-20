@@ -87,6 +87,77 @@ function Tb({ icon, label, on, onClick, title }: { icon: React.ReactNode; label:
   );
 }
 
+/**
+ * Petit écran : un seul bouton « Ajouter » remplace les outils d'insertion, Modèles,
+ * Données et Calques (masqués par la feuille de style), pour garder la barre sur peu de lignes.
+ */
+function AddMenu({ image }: { image: () => void }) {
+  const st = useStore();
+  return (
+    <span className="sb-addmenu">
+      <Dropdown
+        style={{ minWidth: 240 }}
+        button={(open, toggle) => (
+          <button className={'tb' + (open ? ' on' : '')} onClick={toggle} aria-expanded={open} aria-label={t('Ajouter')} title={t('Ajouter')}>
+            <Plus size={18} />
+            <span className="tb-l">{t('Ajouter')}</span>
+          </button>
+        )}
+      >
+        {(close) => {
+          const go = (f: () => unknown) => () => (close(), f());
+          return (
+            <>
+              <button className="mi" onClick={go(() => addText())}>
+                <Type size={16} /> {t('Texte')}
+              </button>
+              <button className="mi" onClick={go(() => openLeft('barcode'))}>
+                <Barcode size={16} /> {t('Code-barres')}
+              </button>
+              <button className="mi" onClick={go(() => openLeft('qr'))}>
+                <QrCode size={16} /> QR
+              </button>
+              <button className="mi" onClick={go(image)}>
+                <ImageIcon size={16} /> {t('Image')}
+              </button>
+              <button className="mi" onClick={go(() => openLeft('shapes'))}>
+                <Shapes size={16} /> {t('Forme')}
+              </button>
+              <button className="mi" onClick={go(() => openLeft('table'))}>
+                <Table2 size={16} /> {t('Tableau')}
+              </button>
+              <hr />
+              <button className="mi" onClick={go(() => openLeft('templates'))}>
+                <LayoutTemplate size={16} /> {t('Modèles')}
+              </button>
+              <button className="mi" onClick={go(() => openRight('data'))}>
+                <Database size={16} /> {t('Données (CSV, Excel…)')}
+                {!!st.doc.data?.rows.length && <span className="k">{st.doc.data.rows.length}</span>}
+              </button>
+              <button className="mi" onClick={go(() => openRight('number'))}>
+                <Hash size={16} /> {t('Numérotation')}
+              </button>
+              <button className="mi" onClick={go(() => openRight('date'))}>
+                <CalendarDays size={16} /> {t('Dates')}
+              </button>
+              <button className="mi" onClick={go(() => openLeft('layers'))}>
+                <Layers size={16} /> {t('Calques')}
+              </button>
+              <hr />
+              <button className="mi" onClick={go(() => st.set('modal', 'zpl'))}>
+                <ScanLine size={16} /> {t('Visionneuse ZPL')}
+              </button>
+              <button className="mi" onClick={go(openCarrierDialog)}>
+                <Truck size={16} /> {t('Étiquettes transporteur')}
+              </button>
+            </>
+          );
+        }}
+      </Dropdown>
+    </span>
+  );
+}
+
 export function SimpleToolbar() {
   const st = useStore();
   const [queueOpen, setQueueOpen] = useState(false);
@@ -161,6 +232,8 @@ export function SimpleToolbar() {
           <Redo2 size={18} />
         </button>
         <span className="sb-sep" />
+        <AddMenu image={image} />
+        <span className="sb-tools">
         <Tb icon={<Type size={18} />} label={t('Texte')} onClick={() => addText()} title={t('Ajouter un texte')} />
         <Tb icon={<Barcode size={18} />} label={t('Code-barres')} on={st.leftPanel === 'barcode'} onClick={() => openLeft('barcode')} title={t('Ajouter un code-barres')} />
         <Tb icon={<QrCode size={18} />} label="QR" on={st.leftPanel === 'qr'} onClick={() => openLeft('qr')} title={t('Ajouter un QR code')} />
@@ -204,6 +277,7 @@ export function SimpleToolbar() {
           }}
         </Dropdown>
         <Tb icon={<Layers size={18} />} label={t('Calques')} on={st.leftPanel === 'layers'} onClick={() => openLeft('layers')} />
+        </span>
         <span className="spacer" />
         <PrinterChip compact />
         <SizeChip />
