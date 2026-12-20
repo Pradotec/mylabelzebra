@@ -18,6 +18,7 @@ import { Dropdown } from './components/ui';
 import { nudge } from './components/ContextMenu';
 import { t, tc, onLangChange } from './i18n';
 import { addImageFile, addText, addQr, addBarcode, saveCurrent } from './actions';
+import { quickPrint } from './quickPrint';
 import { applyUrlParams } from './urlParams';
 import { applyRemoteUrl, installMessageApi } from './remote';
 import { pickFile } from './util';
@@ -261,7 +262,7 @@ function useShortcuts() {
           e.preventDefault(),
           void saveCurrent().catch((err) => useStore.getState().toast(storageErrorMessage(err), 'error'))
         );
-      if (mod && k === 'p') return e.preventDefault(), st.set('modal', 'print');
+      if (mod && k === 'p') return e.preventDefault(), e.shiftKey ? st.set('modal', 'print') : void quickPrint();
       // zoom : Ctrl+0 ajuste à la fenêtre, Ctrl+= / Ctrl++ / Ctrl+- (aussi pavé numérique)
       if (mod && !e.altKey && (k === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) return e.preventDefault(), useStore.setState({ fitRequest: st.fitRequest + 1 });
       if (mod && !e.altKey && (k === '=' || k === '+' || e.code === 'NumpadAdd' || e.code === 'Equal')) return e.preventDefault(), st.setZoom(st.zoom * 1.2);

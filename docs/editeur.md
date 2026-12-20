@@ -146,7 +146,8 @@ Liste de l’aide intégrée (*Aide* → *Aide et raccourcis*), complétée des 
 | Flèches | Déplacer de 1 point (Maj : 10 points) |
 | Entrée | Modifier le texte sélectionné |
 | Ctrl+S | Enregistrer dans « Mes étiquettes » |
-| Ctrl+P | Ouvrir la fenêtre d’impression |
+| Ctrl+P | Impression rapide sur l’imprimante par défaut ([détails](impression-et-export.md#imprimante-par-défaut-et-impression-rapide)) |
+| Ctrl+Maj+P | Ouvrir la fenêtre d’impression |
 | Ctrl + molette | Zoomer |
 | Ctrl+= / Ctrl+- | Zoom avant / arrière |
 | Ctrl+0 | Ajuster à la fenêtre |

@@ -77,6 +77,8 @@ interface State {
   layout: UiLayout;
   /** interface simple : panneau des propriétés ouvert */
   propsOpen: boolean;
+  /** incrémenté quand l'imprimante par défaut ou l'impression rapide changent (rafraîchit les boutons) */
+  quickRev: number;
   /** interface simple : hauteur des barres d'outils du haut (px), mesurée */
   barH: number;
   modal: Modal;
@@ -286,6 +288,7 @@ export const useStore = create<State & Actions>()((set, get) => ({
   rightPanel: null,
   layout: prefGet<UiLayout>('layout', 'simple') === 'complete' ? 'complete' : 'simple',
   propsOpen: false,
+  quickRev: 0,
   barH: 100,
   modal: null,
   editingTextId: null,

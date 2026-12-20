@@ -8,7 +8,8 @@ import type { SavedLabel, Symbology, QrLevel, LabelDoc } from '../types';
 import { batchJobs } from '../render/resolve';
 import { testPrint, sheetPages } from '../export';
 import { startJob, listHistory, clearHistory, deleteHistory, reprint, resumeHistory, isIncomplete, plannedCount, historyDocForEditing, JOB_LABELS, MAX_HISTORY, type HistoryEntry } from '../jobs';
-import { useQueue, isActive } from '../printQueue';
+import { runUntilQueued, toastQueuedBehind, selectZebra } from '../quickPrint';
+import { QuickPrintSettings } from './SetupBar';
 import * as zebra from '../zebra';
 import { isDesktop } from '../platform';
 import { SHEETS, sheetById, sizeLabel } from '../sizes';
@@ -23,33 +24,6 @@ import { validatePrompts, type PromptError, type PromptSpec } from '../prompts';
 import { openSideDialog, useFoodReport } from './SideDialogs';
 
 const closeModal = () => useStore.getState().set('modal', null);
-
-/**
- * Lance un travail et appelle `onQueued` dès qu'il entre dans la file d'impression
- * (Zebra, « Cet ordinateur », planches, réimpression, reprise) : la fenêtre n'attend pas la
- * fin de l'envoi, qui peut rester en pause (imprimante pas prête) — le panneau de la file
- * prend le relais. Les exports de fichiers n'entrent pas dans la file : `onQueued` n'est
- * pas appelé et la promesse se résout à la fin du travail, comme avant.
- */
-async function runUntilQueued<T>(start: () => Promise<T>, onQueued: (ahead: number) => void): Promise<T> {
-  const before = useQueue.getState().items;
-  const known = new Set(before.map((i) => i.id));
-  const ahead = before.filter((i) => isActive(i.status)).length;
-  let queued = false;
-  const unsub = useQueue.subscribe((s) => {
-    if (queued || !s.items.some((i) => !known.has(i.id))) return;
-    queued = true;
-    onQueued(ahead);
-  });
-  try {
-    return await start();
-  } finally {
-    unsub();
-  }
-}
-
-/** Message quand un travail attend son tour derrière d'autres */
-const toastQueuedBehind = (ahead: number) => ahead > 0 && useStore.getState().toast(t('Ajouté à la file d’impression : {n} travail(aux) avant celui-ci.', { n: ahead }), 'info');
 
 // ---------- Mes étiquettes ----------
 export function SavedLabels() {
@@ -450,6 +424,8 @@ export function HelpModal() {
     ['Ctrl+Y / Ctrl+Maj+Z', 'Rétablir'],
     ['Ctrl+C / Ctrl+V', 'Copier / coller (images comprises)'],
     ['Ctrl+Alt+C / Ctrl+Alt+V', 'Copier / coller la mise en forme (éléments du même type)'],
+    ['Ctrl+P', 'Impression rapide sur l’imprimante par défaut'],
+    ['Ctrl+Maj+P', 'Fenêtre d’impression (toutes les options)'],
     ['Ctrl+D', 'Dupliquer'],
     ['Alt+flèche', 'Dupliquer en décalant d’un pas de grille'],
     ['Ctrl+G / Ctrl+Maj+G', 'Grouper / dégrouper'],
@@ -664,10 +640,10 @@ export function PrintDialog() {
 
   return (
     <Modal title={t('Imprimer')} icon={<Printer size={20} />} onClose={closeModal}>
-      <div className="sec-t">{t('Imprimante')}</div>
+      <div className="sec-t">{t('Imprimante par défaut')}</div>
       <div className="row">
         <Seg
-          value={printer === 'none' ? 'computer' : printer}
+          value={printer}
           onChange={(v) => st.set('printer', v)}
           options={[
             { v: 'computer', label: <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Monitor size={15} /> {t('Cet ordinateur')}</span> },
@@ -675,8 +651,8 @@ export function PrintDialog() {
           ]}
         />
         {printer === 'zebra' && (
-          <button className="btn sm flat" onClick={() => st.set('modal', 'zebra')}>
-            <Settings2 size={14} /> {t('Réglages Zebra')}
+          <button className="btn sm flat" onClick={() => st.set('modal', 'zebra')} title={t('Choisir l’imprimante Zebra et ses réglages')}>
+            <Settings2 size={14} /> {zebra.lastPrinter()?.name ?? t('Choisir l’imprimante Zebra…')}
           </button>
         )}
       </div>
@@ -732,6 +708,10 @@ export function PrintDialog() {
           </button>
         </div>
       )}
+      <div className="sec">
+        <div className="sec-t">{t('Impression rapide (bouton « Imprimer », Ctrl+P)')}</div>
+        <QuickPrintSettings />
+      </div>
       <div className="sec">
         <div className="row">
           <button className="btn sm flat" onClick={() => testPrint(doc)} title={t('Imprime les contours numérotés des étiquettes sur papier ordinaire pour vérifier l’alignement')}>
@@ -855,14 +835,8 @@ export function ZebraPanel() {
 
   const choose = (p: zebra.ZebraDevice) => {
     setCur(p);
-    zebra.rememberPrinter(p);
-    const s = zebra.savedSettings(p);
-    setSettings(s);
-    if (s.dpi && s.dpi !== st.doc.dpi && [203, 300, 600].includes(s.dpi)) {
-      st.setDoc((d) => void (d.dpi = s.dpi!));
-      st.toast(t('Résolution réglée sur {d} dpi pour {p}', { d: s.dpi, p: p.name }));
-    }
-    st.set('printer', 'zebra');
+    setSettings(zebra.savedSettings(p));
+    selectZebra(p);
   };
   const read = async () => {
     if (!cur) return;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Printer, ChevronDown, Ruler, Grid3x3, Monitor, Check } from 'lucide-react';
-import { useStore, type Printer as P } from '../store';
+import { Printer, ChevronDown, Ruler, Grid3x3, Monitor, Check, Settings2, Zap, SlidersHorizontal, Layers } from 'lucide-react';
+import { useStore } from '../store';
 import { Dropdown, NumField, Check as Chk, ColorPicker, Seg } from './ui';
 import { t } from '../i18n';
 import { ROLL_PRESETS, BRAND_PRESETS, sizeLabel } from '../sizes';
@@ -10,42 +10,74 @@ import { inToMm, mmToIn, round } from '../util';
 import { isNone } from '../render/draw';
 import { RollColumnsSetting } from './PropertiesPanel';
 import { isDesktop } from '../platform';
+import * as zebra from '../zebra';
+import { defaultPrinterName, selectZebra, quickPrint, quickPrefs, setQuickPrefs, quickOnlyCurrent, quickCount, hasBatch, type QuickScope } from '../quickPrint';
 
-const PRINTERS: { id: P; label: string }[] = [
-  { id: 'computer', label: 'Cet ordinateur' },
-  { id: 'zebra', label: 'Imprimante Zebra' },
-];
+/** Imprimantes Zebra connues tout de suite (réseau, dernière choisie), sans attendre la détection */
+function knownZebras(): zebra.ZebraDevice[] {
+  const all = [...(zebra.lastPrinter() ? [zebra.lastPrinter()!] : []), ...zebra.networkPrinters().map(zebra.networkDevice)];
+  return all.filter((d, i) => all.findIndex((x) => x.uid === d.uid) === i);
+}
 
-/** Choix de l'imprimante (Cet ordinateur / Zebra) et réglages Zebra */
+/** Imprimante par défaut : celle qu'utilisent le bouton « Imprimer » et Ctrl+P */
 export function PrinterChip({ compact }: { compact?: boolean }) {
   const st = useStore();
+  const [open, setOpen] = useState(false);
+  const [devs, setDevs] = useState<zebra.ZebraDevice[]>(knownZebras);
+  const [searching, setSearching] = useState(false);
+  const cur = st.printer === 'zebra' ? zebra.lastPrinter() : null;
+  const name = defaultPrinterName();
+  const onOpen = (o: boolean) => {
+    setOpen(o);
+    if (!o) return;
+    setDevs(knownZebras());
+    setSearching(true);
+    zebra
+      .listPrinters()
+      .then((found) => setDevs((prev) => [...prev, ...found].filter((d, i, a) => a.findIndex((x) => x.uid === d.uid) === i)))
+      .catch(() => {})
+      .finally(() => setSearching(false));
+  };
   return (
     <Dropdown
+      open={open}
+      onOpenChange={onOpen}
+      style={{ minWidth: 260 }}
       button={(_, toggle) => (
-        <button className="chip-btn" onClick={toggle} aria-label={t('Choisir une imprimante')}>
+        <button className="chip-btn" onClick={toggle} aria-label={t('Imprimante par défaut')} title={name ? t('Imprimante par défaut : {p}', { p: name }) : t('Choisir une imprimante')}>
           {st.printer === 'computer' ? <Monitor size={16} /> : <Printer size={16} />}
-          <span className={compact ? 'hide-md' : 'hide-sm'}>{st.printer === 'none' ? t('Choisir une imprimante') : t(PRINTERS.find((p) => p.id === st.printer)!.label)}</span>
+          <span className={'chip-name ' + (compact ? 'sb-hide' : 'hide-sm')}>{name ?? t('Choisir une imprimante')}</span>
           <ChevronDown size={14} />
         </button>
       )}
     >
       {(close) => (
         <>
-          <div className="mt">{t('Imprimer sur')}</div>
-          {PRINTERS.map((p) => (
+          <div className="mt">{t('Imprimante par défaut')}</div>
+          <button
+            className={'mi' + (st.printer === 'computer' ? ' on' : '')}
+            onClick={() => {
+              st.set('printer', 'computer');
+              close();
+            }}
+          >
+            <Monitor size={16} /> {t('Cet ordinateur')}
+            {st.printer === 'computer' && <Check size={15} className="k" />}
+          </button>
+          {devs.map((d) => (
             <button
-              key={p.id}
-              className={'mi' + (st.printer === p.id ? ' on' : '')}
+              key={d.uid}
+              className={'mi' + (cur?.uid === d.uid ? ' on' : '')}
               onClick={() => {
-                st.set('printer', p.id);
+                selectZebra(d);
                 close();
-                if (p.id === 'zebra') st.set('modal', 'zebra');
               }}
             >
-              {p.id === 'computer' ? <Monitor size={16} /> : <Printer size={16} />} {t(p.label)}
-              {st.printer === p.id && <Check size={15} className="k" />}
+              <Printer size={16} /> {d.name}
+              {cur?.uid === d.uid && <Check size={15} className="k" />}
             </button>
           ))}
+          {searching && <div className="hint" style={{ padding: '4px 10px' }}>{t('Recherche des imprimantes Zebra…')}</div>}
           <hr />
           <button
             className="mi"
@@ -54,7 +86,7 @@ export function PrinterChip({ compact }: { compact?: boolean }) {
               st.set('modal', 'zebra');
             }}
           >
-            <Printer size={16} /> {isDesktop() ? t('Réglages Zebra…') : t('Réglages Zebra / Browser Print…')}
+            <Settings2 size={16} /> {isDesktop() ? t('Ajouter / régler une imprimante Zebra…') : t('Réglages Zebra / Browser Print…')}
           </button>
         </>
       )}
@@ -230,12 +262,93 @@ export function GridSettings() {
   );
 }
 
+/**
+ * Bouton « Imprimer » : un clic imprime tout de suite sur l'imprimante par défaut
+ * (impression rapide) ; la flèche donne les autres choix et la fenêtre complète.
+ */
 export function PrintButton() {
   const st = useStore();
+  const [busy, setBusy] = useState(false);
+  const p = quickPrefs();
+  void st.quickRev; // relit les préférences quand elles changent
+  const name = defaultPrinterName();
+  const only = quickOnlyCurrent(st.doc, st.previewRow, p);
+  const n = quickCount(st.doc, st.previewRow, only);
+  const batch = hasBatch(st.doc, st.previewRow);
+  const quick = p.enabled && !!name;
+  const go = async (scope?: 'current' | 'all') => {
+    setBusy(true);
+    try {
+      await quickPrint(scope);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const title = quick ? t('Imprimer {n} étiquette(s) sur {p} (Ctrl+P)', { n, p: name }) : t('Ouvrir la fenêtre d’impression (Ctrl+P)');
   return (
-    <button className="btn accent" style={{ marginLeft: 4, boxShadow: 'none' }} onClick={() => st.set('modal', 'print')} aria-label={t('Imprimer')}>
-      <Printer size={17} /> {t('Imprimer')}
-    </button>
+    <div className="split-btn" style={{ marginLeft: 4 }}>
+      <button className="btn accent" style={{ boxShadow: 'none' }} disabled={busy} onClick={() => go()} aria-label={t('Imprimer')} title={title}>
+        {quick ? <Zap size={16} /> : <Printer size={17} />} {t('Imprimer')}
+        {quick && n > 1 && <span className="split-n">{n}</span>}
+      </button>
+      <Dropdown
+        align="right"
+        style={{ minWidth: 290 }}
+        button={(open, toggle) => (
+          <button className={'btn accent split-caret' + (open ? ' on' : '')} style={{ boxShadow: 'none' }} onClick={toggle} aria-expanded={open} aria-label={t('Options d’impression')} title={t('Options d’impression')}>
+            <ChevronDown size={15} />
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <div className="mt">{name ? t('Sur : {p}', { p: name }) : t('Aucune imprimante par défaut')}</div>
+            <button className="mi" disabled={busy} onClick={() => (close(), go('current'))}>
+              <Printer size={16} /> {t('Imprimer l’étiquette affichée')}
+              {(st.doc.copies || 1) > 1 && <span className="k">×{st.doc.copies}</span>}
+            </button>
+            {batch && (
+              <button className="mi" disabled={busy} onClick={() => (close(), go('all'))}>
+                <Layers size={16} /> {t('Imprimer tout le lot')}
+                <span className="k">{quickCount(st.doc, st.previewRow, false)}</span>
+              </button>
+            )}
+            <button className="mi" onClick={() => (close(), st.set('modal', 'print'))}>
+              <SlidersHorizontal size={16} /> {t('Toutes les options…')}
+              <span className="k">Ctrl+Maj+P</span>
+            </button>
+            <hr />
+            <div className="mt">{t('Le bouton « Imprimer » et Ctrl+P')}</div>
+            <QuickPrintSettings />
+          </>
+        )}
+      </Dropdown>
+    </div>
+  );
+}
+
+/** Réglages de l'impression rapide (menu du bouton et fenêtre d'impression) */
+export function QuickPrintSettings() {
+  const st = useStore();
+  void st.quickRev;
+  const p = quickPrefs();
+  return (
+    <div style={{ padding: '2px 10px 8px', display: 'grid', gap: 8 }}>
+      <Chk checked={p.enabled} onChange={(v) => setQuickPrefs({ enabled: v })}>
+        {t('Imprimer directement, sans ouvrir la fenêtre')}
+      </Chk>
+      {p.enabled && (
+        <Seg<QuickScope>
+          value={p.scope}
+          onChange={(v) => setQuickPrefs({ scope: v })}
+          options={[
+            { v: 'auto', label: t('Auto'), title: t('Tout le lot s’il y en a un, sinon l’étiquette affichée') },
+            { v: 'current', label: t('Étiquette affichée') },
+            { v: 'all', label: t('Tout le lot') },
+          ]}
+        />
+      )}
+    </div>
   );
 }
 

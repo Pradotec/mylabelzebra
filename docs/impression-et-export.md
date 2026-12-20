@@ -11,9 +11,19 @@
 
 S’il y a des champs `{{?…}}`, la fenêtre de saisie s’ouvre d’abord ([détails](donnees-et-fusion.md#valeurs-saisies-à-limpression-)). Avec `{{#sscc}}`, une plage de SSCC est réservée et consommée seulement si au moins une étiquette part ([travaux interrompus](#sscc-et-travaux-interrompus)).
 
-## Fenêtre Imprimer (Ctrl+P)
+## Imprimante par défaut et impression rapide
 
-- **Imprimante** : *Cet ordinateur* ou *Imprimante Zebra* (+ *Réglages Zebra*).
+- **Imprimante par défaut** : le menu de l’imprimante, dans la barre du haut, liste *Cet ordinateur* et les imprimantes Zebra connues (réseau, Browser Print, imprimantes du système dans l’application de bureau). Celle qui est cochée reçoit les impressions rapides ; le choix est mémorisé. *Ajouter / régler une imprimante Zebra…* ouvre les réglages Zebra.
+- **Impression rapide** : un clic sur **Imprimer** (ou **Ctrl+P**) imprime tout de suite sur l’imprimante par défaut, sans fenêtre. Le bouton indique le nombre d’étiquettes quand il y en a plusieurs.
+  - Portée, réglable dans le menu du bouton (flèche) ou dans la fenêtre Imprimer : **Auto** (tout le lot s’il y en a un, sinon l’étiquette affichée, par défaut), **Étiquette affichée** (avec ses copies) ou **Tout le lot**.
+  - La flèche du bouton propose aussi *Imprimer l’étiquette affichée*, *Imprimer tout le lot* et *Toutes les options…* (**Ctrl+Maj+P**).
+  - La fenêtre Imprimer s’ouvre à la place quand il faut décider : aucune imprimante par défaut, mention obligatoire (INCO) trop petite, étiquetage alimentaire incomplet.
+  - Décocher *Imprimer directement, sans ouvrir la fenêtre* rend au bouton son comportement d’origine (il ouvre la fenêtre).
+
+## Fenêtre Imprimer (Ctrl+Maj+P)
+
+- **Imprimante par défaut** : *Cet ordinateur* ou *Imprimante Zebra* (+ choix de l’imprimante Zebra et ses réglages).
+- **Impression rapide** : les mêmes réglages que dans le menu du bouton.
 - **Cette étiquette** : *Copies* puis *Imprimer ceci* (la ligne affichée).
 - **Tout le lot** : *Imprimer N étiquette(s)*.
 - *Impression test (contours)* : contours numérotés des étiquettes sur papier ordinaire (cercles pour les étiquettes rondes), pour vérifier l’alignement.
