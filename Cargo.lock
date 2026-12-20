@@ -1880,7 +1880,7 @@ dependencies = [
 
 [[package]]
 name = "mlz-printer"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "windows-sys 0.59.0",
@@ -1911,7 +1911,7 @@ dependencies = [
 
 [[package]]
 name = "mylabelzebra"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "mlz-printer",
  "serde",
