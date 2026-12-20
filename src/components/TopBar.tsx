@@ -128,28 +128,15 @@ export function TopBar() {
   );
 }
 
+type Go = (f: () => unknown) => () => void;
+
 /**
- * Menu principal (fichier, exports, ZPL, outils, langue, disposition), partagé par la
- * barre du haut de l'interface complète et la barre d'outils de l'interface simple.
+ * Entrées du menu principal, partagées par le menu « Options » (interface complète, une
+ * seule liste) et la barre de menus horizontale (interface simple, un menu par thème).
  */
-export function OptionsMenu({
-  button,
-  onQueue,
-  onStation,
-  extra,
-}: {
-  button: (open: boolean, toggle: () => void) => ReactNode;
-  onQueue: () => void;
-  onStation: () => void;
-  /** entrées ajoutées en tête du menu */
-  extra?: (go: (f: () => unknown) => () => void) => ReactNode;
-}) {
+function useMenuItems(onQueue: () => void, onStation: () => void) {
   const st = useStore();
   const { doc } = st;
-  const setQueueOpen = (_: boolean) => onQueue();
-  const setStation = (_: boolean) => onStation();
-  const copyZpl = () => startJob('zpl-copie');
-  const dlZpl = () => startJob('zpl-fichier');
   const importLabel = async () => {
     const f = await pickFile('.json,.mlz.json,application/json');
     if (f) importJsonText(await f.text());
@@ -162,121 +149,293 @@ export function OptionsMenu({
       st.toast(t('Lecture du presse-papiers refusée'), 'error');
     }
   };
+  const tick = (on: boolean | undefined) => (on ? <Check size={16} /> : <span style={{ width: 16 }} />);
+  return {
+    newLabel: (go: Go) => (
+      <button className="mi" onClick={go(newLabel)}>
+        <Plus size={16} /> {t('Nouvelle étiquette')}
+      </button>
+    ),
+    save: (go: Go) => (
+      <button className="mi" onClick={go(saveCurrent)}>
+        <Save size={16} /> {t('Enregistrer')} <span className="k">Ctrl+S</span>
+      </button>
+    ),
+    saved: (go: Go) => (
+      <button className="mi" onClick={go(() => st.set('modal', 'saved'))}>
+        <FolderOpen size={16} /> {t('Mes étiquettes')}
+      </button>
+    ),
+    history: (go: Go) => (
+      <button className="mi" onClick={go(() => st.set('modal', 'history'))}>
+        <History size={16} /> {t('Historique d’impression')}
+      </button>
+    ),
+    queue: (go: Go) => (
+      <button className="mi" onClick={go(onQueue)}>
+        <ListOrdered size={16} /> {t('File d’impression')}
+      </button>
+    ),
+    station: (go: Go) => (
+      <button className="mi" onClick={go(onStation)}>
+        <ScanBarcode size={16} /> {t('Mode poste (scanner → imprimer)')}
+      </button>
+    ),
+    help: (go: Go) => (
+      <button className="mi" onClick={go(() => st.set('modal', 'help'))}>
+        <HelpCircle size={16} /> {t('Aide et raccourcis')}
+      </button>
+    ),
+    design: (go: Go) => (
+      <>
+        <button className="mi" onClick={go(async () => (await copyText(docToJson(doc))) && st.toast(t('Étiquette copiée (JSON)'), 'ok'))}>
+          <ClipboardCopy size={16} /> {t('Copier l’étiquette (JSON)')}
+        </button>
+        <button className="mi" onClick={go(pasteJson)}>
+          <ClipboardPaste size={16} /> {t('Coller une étiquette (JSON)')}
+        </button>
+        <button className="mi" onClick={go(() => exportJson(doc))}>
+          <FileDown size={16} /> {t('Exporter l’étiquette')}
+        </button>
+        <button className="mi" onClick={go(importLabel)}>
+          <FileUp size={16} /> {t('Importer une étiquette')}
+        </button>
+      </>
+    ),
+    images: (go: Go) => (
+      <>
+        <button className="mi" onClick={go(() => startJob('png'))}>
+          <ImageIcon size={16} /> {t('Télécharger en PNG')}
+        </button>
+        <button className="mi" onClick={go(() => startJob('jpg'))}>
+          <ImageIcon size={16} /> {t('Télécharger en JPG')}
+        </button>
+        <button className="mi" onClick={go(() => startJob('svg'))}>
+          <FileType size={16} /> {t('Télécharger en SVG')}
+        </button>
+        <button className="mi" onClick={go(() => st.set('modal', 'export'))}>
+          <FileDown size={16} /> {t('Télécharger en PDF…')}
+        </button>
+        <button className="mi" onClick={go(() => st.set('modal', 'sheets'))}>
+          <Grid3x3 size={16} /> {t('Planches A4 / Letter (Avery)…')}
+        </button>
+      </>
+    ),
+    zplFiles: (go: Go) => (
+      <>
+        <button className="mi" onClick={go(() => startJob('zpl-copie'))}>
+          <Copy size={16} /> {t('Copier le ZPL')}
+        </button>
+        <button className="mi" onClick={go(() => startJob('zpl-fichier'))}>
+          <Download size={16} /> {t('Télécharger le ZPL (.zpl)')}
+        </button>
+      </>
+    ),
+    zplViewer: (go: Go) => (
+      <button className="mi" onClick={go(() => st.set('modal', 'zpl'))}>
+        <ScanLine size={16} /> {t('Visionneuse ZPL')}
+      </button>
+    ),
+    zebra: (go: Go) => (
+      <>
+        <button className="mi" onClick={go(() => st.set('modal', 'zebra'))}>
+          <Printer size={16} /> {t('Imprimante Zebra…')}
+        </button>
+        <button className={'mi' + (doc.zplRaster ? ' on' : '')} onClick={go(() => st.setDoc((d) => void (d.zplRaster = !d.zplRaster)))} title={t('Envoie toute l’étiquette comme une image ^GFA : rendu identique à l’écran, fichier plus lourd')}>
+          {tick(doc.zplRaster)} {t('ZPL : tout en image (^GFA)')}
+        </button>
+      </>
+    ),
+    tools: (go: Go) => (
+      <>
+        <button className="mi" onClick={go(() => st.set('modal', 'tool-barcode'))}>
+          <Barcode size={16} /> {t('Générateur de code-barres')}
+        </button>
+        <button className="mi" onClick={go(() => st.set('modal', 'tool-qr'))}>
+          <QrCode size={16} /> {t('Générateur de QR code')}
+        </button>
+        <button className="mi" onClick={go(openCarrierDialog)}>
+          <Truck size={16} /> {t('Étiquettes transporteur…')}
+        </button>
+        <button className="mi" onClick={go(openNutritionDialog)}>
+          <Apple size={16} /> {t('Valeurs nutritionnelles…')}
+        </button>
+      </>
+    ),
+    lang: (go: Go) => (
+      <>
+        <div className="mt">
+          <Languages size={12} style={{ verticalAlign: -2 }} /> {t('Langue')}
+        </div>
+        {LANGS.map((l) => (
+          <button key={l.id} className={'mi' + (getLang() === l.id ? ' on' : '')} onClick={go(() => setLang(l.id))}>
+            {tick(getLang() === l.id)} {l.label}
+          </button>
+        ))}
+      </>
+    ),
+    layout: (go: Go) => (
+      <>
+        <div className="mt">
+          <PanelsTopLeft size={12} style={{ verticalAlign: -2 }} /> {t('Interface')}
+        </div>
+        {(
+          [
+            ['simple', t('Simple (barres d’outils en haut)')],
+            ['complete', t('Complète (barres latérales)')],
+          ] as const
+        ).map(([v, label]) => (
+          <button key={v} className={'mi' + (st.layout === v ? ' on' : '')} onClick={go(() => setLayout(v))}>
+            {tick(st.layout === v)} {label}
+          </button>
+        ))}
+      </>
+    ),
+  };
+}
 
+const goWith = (close: () => void): Go => (f) => () => {
+  close();
+  void f();
+};
+
+/**
+ * Menu principal en une seule liste (fichier, exports, ZPL, outils, langue, disposition) :
+ * bouton « Options » de l'interface complète.
+ */
+export function OptionsMenu({ button, onQueue, onStation }: { button: (open: boolean, toggle: () => void) => ReactNode; onQueue: () => void; onStation: () => void }) {
+  const m = useMenuItems(onQueue, onStation);
   return (
-    <Dropdown align="right" style={{ maxHeight: 'calc(100vh - 90px)', overflowY: 'auto' }} button={button}>
-    {(close) => {
-      const go = (f: () => unknown) => () => {
-        close();
-        void f();
-      };
-      return (
-        <>
-          {extra?.(go)}
-          <button className="mi" onClick={go(() => st.set('modal', 'saved'))}>
-            <FolderOpen size={16} /> {t('Mes étiquettes')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'history'))}>
-            <History size={16} /> {t('Historique d’impression')}
-          </button>
-          <button className="mi" onClick={go(() => setQueueOpen(true))}>
-            <ListOrdered size={16} /> {t('File d’impression')}
-          </button>
-          <button className="mi" onClick={go(() => setStation(true))}>
-            <ScanBarcode size={16} /> {t('Mode poste (scanner → imprimer)')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'help'))}>
-            <HelpCircle size={16} /> {t('Aide et raccourcis')}
-          </button>
-          <hr />
-          <div className="mt">{t('Design modifiable')}</div>
-          <button className="mi" onClick={go(async () => (await copyText(docToJson(doc))) && st.toast(t('Étiquette copiée (JSON)'), 'ok'))}>
-            <ClipboardCopy size={16} /> {t('Copier l’étiquette (JSON)')}
-          </button>
-          <button className="mi" onClick={go(pasteJson)}>
-            <ClipboardPaste size={16} /> {t('Coller une étiquette (JSON)')}
-          </button>
-          <button className="mi" onClick={go(() => exportJson(doc))}>
-            <FileDown size={16} /> {t('Exporter l’étiquette')}
-          </button>
-          <button className="mi" onClick={go(importLabel)}>
-            <FileUp size={16} /> {t('Importer une étiquette')}
-          </button>
-          <hr />
-          <div className="mt">{t('Image / document')}</div>
-          <button className="mi" onClick={go(() => startJob('png'))}>
-            <ImageIcon size={16} /> {t('Télécharger en PNG')}
-          </button>
-          <button className="mi" onClick={go(() => startJob('jpg'))}>
-            <ImageIcon size={16} /> {t('Télécharger en JPG')}
-          </button>
-          <button className="mi" onClick={go(() => startJob('svg'))}>
-            <FileType size={16} /> {t('Télécharger en SVG')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'export'))}>
-            <FileDown size={16} /> {t('Télécharger en PDF…')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'sheets'))}>
-            <Grid3x3 size={16} /> {t('Planches A4 / Letter (Avery)…')}
-          </button>
-          <hr />
-          <div className="mt">{t('Zebra / ZPL')}</div>
-          <button className="mi" onClick={go(copyZpl)}>
-            <Copy size={16} /> {t('Copier le ZPL')}
-          </button>
-          <button className="mi" onClick={go(dlZpl)}>
-            <Download size={16} /> {t('Télécharger le ZPL (.zpl)')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'zpl'))}>
-            <ScanLine size={16} /> {t('Visionneuse ZPL')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'zebra'))}>
-            <Printer size={16} /> {t('Imprimante Zebra…')}
-          </button>
-          <button className={'mi' + (doc.zplRaster ? ' on' : '')} onClick={go(() => st.setDoc((d) => void (d.zplRaster = !d.zplRaster)))} title={t('Envoie toute l’étiquette comme une image ^GFA : rendu identique à l’écran, fichier plus lourd')}>
-            {doc.zplRaster ? <Check size={16} /> : <span style={{ width: 16 }} />} {t('ZPL : tout en image (^GFA)')}
-          </button>
-          <hr />
-          <div className="mt">{t('Outils')}</div>
-          <button className="mi" onClick={go(() => st.set('modal', 'tool-barcode'))}>
-            <Barcode size={16} /> {t('Générateur de code-barres')}
-          </button>
-          <button className="mi" onClick={go(() => st.set('modal', 'tool-qr'))}>
-            <QrCode size={16} /> {t('Générateur de QR code')}
-          </button>
-          <button className="mi" onClick={go(openCarrierDialog)}>
-            <Truck size={16} /> {t('Étiquettes transporteur…')}
-          </button>
-          <button className="mi" onClick={go(openNutritionDialog)}>
-            <Apple size={16} /> {t('Valeurs nutritionnelles…')}
-          </button>
-          <hr />
-          <div className="mt">
-            <Languages size={12} style={{ verticalAlign: -2 }} /> {t('Langue')}
-          </div>
-          {LANGS.map((l) => (
-            <button key={l.id} className={'mi' + (getLang() === l.id ? ' on' : '')} onClick={go(() => setLang(l.id))}>
-              {getLang() === l.id ? <Check size={16} /> : <span style={{ width: 16 }} />} {l.label}
-            </button>
-          ))}
-          <hr />
-          <div className="mt">
-            <PanelsTopLeft size={12} style={{ verticalAlign: -2 }} /> {t('Interface')}
-          </div>
-          {(
-            [
-              ['simple', t('Simple (barres d’outils en haut)')],
-              ['complete', t('Complète (barres latérales)')],
-            ] as const
-          ).map(([v, label]) => (
-            <button key={v} className={'mi' + (st.layout === v ? ' on' : '')} onClick={go(() => setLayout(v))}>
-              {st.layout === v ? <Check size={16} /> : <span style={{ width: 16 }} />} {label}
-            </button>
-          ))}
-        </>
-      );
-    }}
+    <Dropdown align="right" button={button}>
+      {(close) => {
+        const go = goWith(close);
+        return (
+          <>
+            {m.saved(go)}
+            {m.history(go)}
+            {m.queue(go)}
+            {m.station(go)}
+            {m.help(go)}
+            <hr />
+            <div className="mt">{t('Design modifiable')}</div>
+            {m.design(go)}
+            <hr />
+            <div className="mt">{t('Image / document')}</div>
+            {m.images(go)}
+            <hr />
+            <div className="mt">{t('Zebra / ZPL')}</div>
+            {m.zplFiles(go)}
+            {m.zplViewer(go)}
+            {m.zebra(go)}
+            <hr />
+            <div className="mt">{t('Outils')}</div>
+            {m.tools(go)}
+            <hr />
+            {m.lang(go)}
+            <hr />
+            {m.layout(go)}
+          </>
+        );
+      }}
     </Dropdown>
+  );
+}
+
+/**
+ * Barre de menus horizontale de l'interface simple : un menu court par thème. Un menu
+ * ouvert, survoler un autre titre l'ouvre ; flèches gauche / droite pour passer de l'un à l'autre.
+ */
+export function MenuBar({ onQueue, onStation }: { onQueue: () => void; onStation: () => void }) {
+  const st = useStore();
+  const m = useMenuItems(onQueue, onStation);
+  const [open, setOpen] = useState<number | null>(null);
+  const barRef = useRef<HTMLElement>(null);
+  const menus: { label: string; body: (go: Go) => ReactNode }[] = [
+    {
+      label: t('Fichier'),
+      body: (go) => (
+        <>
+          {m.newLabel(go)}
+          {m.saved(go)}
+          {m.save(go)}
+          <hr />
+          {m.design(go)}
+        </>
+      ),
+    },
+    {
+      label: t('Exporter'),
+      body: (go) => (
+        <>
+          {m.images(go)}
+          <hr />
+          {m.zplFiles(go)}
+        </>
+      ),
+    },
+    {
+      label: t('Impression'),
+      body: (go) => (
+        <>
+          <button className="mi" onClick={go(() => st.set('modal', 'print'))}>
+            <Printer size={16} /> {t('Imprimer…')} <span className="k">Ctrl+Maj+P</span>
+          </button>
+          {m.history(go)}
+          {m.queue(go)}
+          {m.station(go)}
+          <hr />
+          {m.zebra(go)}
+        </>
+      ),
+    },
+    {
+      label: t('Outils'),
+      body: (go) => (
+        <>
+          {m.tools(go)}
+          {m.zplViewer(go)}
+        </>
+      ),
+    },
+    {
+      label: t('Préférences'),
+      body: (go) => (
+        <>
+          {m.layout(go)}
+          <hr />
+          {m.lang(go)}
+        </>
+      ),
+    },
+    { label: t('Aide'), body: (go) => m.help(go) },
+  ];
+  const focusTitle = (i: number) => barRef.current?.querySelectorAll<HTMLButtonElement>('.mb-title')[i]?.focus();
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const cur = open ?? [...(barRef.current?.querySelectorAll('.mb-title') ?? [])].indexOf(document.activeElement as Element);
+    if (cur < 0) return;
+    e.preventDefault();
+    const next = (cur + (e.key === 'ArrowRight' ? 1 : -1) + menus.length) % menus.length;
+    if (open != null) setOpen(next);
+    focusTitle(next);
+  };
+  return (
+    <nav ref={barRef} className="menubar hide-in-preview" aria-label={t('Menu')} onKeyDown={onKey}>
+      {menus.map((menu, i) => (
+        <Dropdown
+          key={menu.label}
+          open={open === i}
+          onOpenChange={(o) => setOpen(o ? i : open === i ? null : open)}
+          button={(isOpen, toggle) => (
+            <button className={'mb-title' + (isOpen ? ' on' : '')} onClick={toggle} onPointerEnter={() => open != null && open !== i && setOpen(i)} aria-expanded={isOpen} aria-haspopup="menu">
+              {menu.label}
+            </button>
+          )}
+        >
+          {(close) => menu.body(goWith(close))}
+        </Dropdown>
+      ))}
+    </nav>
   );
 }
 

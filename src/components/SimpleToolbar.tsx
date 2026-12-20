@@ -11,7 +11,6 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Menu,
   Save,
   FolderOpen,
   Undo2,
@@ -54,14 +53,14 @@ import { useStore, type LeftPanel, type RightPanel } from '../store';
 import type { LabelElement, Symbology, TextEl } from '../types';
 import { Dropdown, NumField } from './ui';
 import { t } from '../i18n';
-import { addText, addImageFile, newLabel, saveCurrent } from '../actions';
+import { addText, addImageFile, saveCurrent } from '../actions';
 import { pickFile } from '../util';
 import { FONTS, symbologyPatch } from '../elements';
 import { SYMBOLOGIES, encodeBarcode } from '../render/codes';
 import { useQueue } from '../printQueue';
 import { PrintQueuePanel } from './PrintQueuePanel';
 import { StationMode } from './StationMode';
-import { Logo, OptionsMenu, QueueButton } from './TopBar';
+import { Logo, MenuBar, QueueButton } from './TopBar';
 import { PrinterChip, SizeChip, GridSettings, PrintButton } from './SetupBar';
 import { ZoomControls } from './ZoomControls';
 import { openCarrierDialog } from './CarrierDialog';
@@ -193,31 +192,13 @@ export function SimpleToolbar() {
 
   return (
     <header ref={ref} className="simplebar" role="toolbar" aria-label={t('Barre d’outils')}>
-      <div className="sb-row hide-in-preview">
+      <div className="sb-menurow hide-in-preview">
         <span className="sb-logo" title="MyLabelZebra">
-          <Logo size={26} />
+          <Logo size={20} />
         </span>
-        <OptionsMenu
-          onQueue={() => setQueueOpen(true)}
-          onStation={() => setStation(true)}
-          extra={(go) => (
-            <>
-              <button className="mi" onClick={go(newLabel)}>
-                <Plus size={16} /> {t('Nouvelle étiquette')}
-              </button>
-              <button className="mi" onClick={go(saveCurrent)}>
-                <Save size={16} /> {t('Enregistrer')}
-              </button>
-              <hr />
-            </>
-          )}
-          button={(open, toggle) => (
-            <button className={'tb' + (open ? ' on' : '')} onClick={toggle} aria-expanded={open} aria-label={t('Menu')} title={t('Menu')}>
-              <Menu size={18} />
-              <span className="tb-l">{t('Menu')}</span>
-            </button>
-          )}
-        />
+        <MenuBar onQueue={() => setQueueOpen(true)} onStation={() => setStation(true)} />
+      </div>
+      <div className="sb-row sb-row1 hide-in-preview">
         <button className="tb icon" onClick={() => st.set('modal', 'saved')} title={t('Mes étiquettes')} aria-label={t('Mes étiquettes')}>
           <FolderOpen size={18} />
         </button>

@@ -47,4 +47,10 @@ export const EN_EDITOR: Record<string, string> = {
   Interface: 'Interface',
   'Simple (barres d’outils en haut)': 'Simple (toolbars on top)',
   'Complète (barres latérales)': 'Full (side bars)',
+  // barre de menus (interface simple)
+  Fichier: 'File',
+  Exporter: 'Export',
+  Impression: 'Printing',
+  'Imprimer…': 'Print…',
+  Préférences: 'Preferences',
 };
