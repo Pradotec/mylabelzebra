@@ -1,99 +1,213 @@
-# MyLabelZebra
+<div align="center">
 
-**MyLabelZebra est un éditeur d’étiquettes qui fonctionne entièrement dans le navigateur**, pour les imprimantes thermiques Zebra (ZPL) comme pour les imprimantes de bureau (PDF, planches Avery). Aucune donnée n’est envoyée à un serveur : vos étiquettes, vos fichiers de données et votre historique restent dans votre navigateur.
+<img src="docs/images/banniere.png" alt="MyLabelZebra : créez vos étiquettes, imprimez-les en un clic" width="100%">
 
-![Éditeur MyLabelZebra](docs/images/editeur.png)
+[![Version](https://img.shields.io/github/v/release/Pradotec/mylabelzebra?label=version&color=ff5a36&style=flat-square)](https://github.com/Pradotec/mylabelzebra/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Pradotec/mylabelzebra/ci.yml?branch=main&label=tests&style=flat-square)](https://github.com/Pradotec/mylabelzebra/actions/workflows/ci.yml)
+[![Plateformes](https://img.shields.io/badge/macOS%20·%20Windows%20·%20Web-16213e?style=flat-square)](#installation)
+[![Licence](https://img.shields.io/badge/licence-source%20disponible-8a93ab?style=flat-square)](#licence)
 
-> **English summary** — MyLabelZebra is a source-available label designer (not open source: see the [license](LICENSE) — free for study, personal use and internal use; commercial use subject to a 5 % revenue share; SaaS/hosting for third parties prohibited without written agreement) that runs 100 % in the browser (Vite + React + TypeScript, installable PWA). Design labels with text, barcodes (Code 128, GS1-128, EAN/UPC, SSCC, DataMatrix, QR, GS1 Digital Link, PDF417, Aztec, DataBar…), images, shapes and tables; merge CSV / Excel / Google Sheets data with `{{column}}` fields and filters; print to Zebra printers through **Zebra Browser Print** or export **ZPL**, PDF, PNG, SVG and Avery sheets. It also includes a ZPL viewer/linter, carrier-label printing (ZPL/PDF/images → ZPL), GS1 helpers (SSCC counter, AI builder, variable-weight EAN-13) and EU food-labelling aids. Nothing is uploaded: data stays in IndexedDB/localStorage. The UI is in French with an English translation (`?lang=en`). Quick start (personal / internal use): `npm ci && npm run dev`, or `docker compose up -d` → <http://localhost:8080>. Full documentation (in French) is in [`docs/`](docs/README.md).
+**L’éditeur d’étiquettes pour imprimantes thermiques et de bureau.**<br>
+Sans compte et sans serveur : vos étiquettes et vos données restent sur votre ordinateur.
 
-## Sommaire
+### [⬇ Télécharger pour macOS ou Windows](https://github.com/Pradotec/mylabelzebra/releases/latest)
 
-- [Fonctionnalités](#fonctionnalités)
-- [Démarrage rapide](#démarrage-rapide)
-- [Installation avec Docker](#installation-avec-docker)
-- [Utilisation en 5 minutes](#utilisation-en-5-minutes)
-- [Confidentialité](#confidentialité)
-- [Limites connues](#limites-connues)
-- [Documentation](#documentation)
-- [Contribuer](#contribuer) · [Licence](#licence)
+[Installation](#installation) · [Prise en main](#prise-en-main) · [Imprimantes](#imprimantes) · [Fonctionnalités](#fonctionnalités) · [Documentation](#documentation) · [English](#english)
+
+</div>
+
+---
+
+## En bref
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**Dessinez**
+
+Textes, 20 types de codes-barres, QR codes, images, formes et tableaux. 16 modèles pour démarrer.
+
+</td>
+<td width="33%" valign="top">
+
+**Fusionnez**
+
+Un fichier Excel ou CSV, une ligne par étiquette. Prix, dates et numéros se calculent tout seuls.
+
+</td>
+<td width="33%" valign="top">
+
+**Imprimez**
+
+Un clic ou Ctrl+P vers l’imprimante par défaut. Le langage de l’imprimante est détecté.
+
+</td>
+</tr>
+</table>
+
+## Aperçu
+
+| Modèles prêts à l’emploi | Données Excel et CSV |
+| :---: | :---: |
+| ![Galerie de modèles](docs/images/modeles.png) | ![Panneau Données avec cinq lignes importées](docs/images/donnees.png) |
+| **Étiquetage alimentaire** | **Diagnostic de l’imprimante** (simulée) |
+| ![Étiquette alimentaire avec ingrédients et allergènes](docs/images/alimentaire.png) | ![Diagnostic : langage, modèle, état et support](docs/images/diagnostic.png) |
+
+## Installation
+
+### Application de bureau (conseillée)
+
+Elle imprime directement sur les imprimantes, sans logiciel intermédiaire. Les fichiers sont dans la [dernière version](https://github.com/Pradotec/mylabelzebra/releases/latest).
+
+| Système | Fichier | Premier lancement |
+| --- | --- | --- |
+| **macOS 11+**, Apple Silicon et Intel | `…_universal.dmg` | Clic droit sur l’app → *Ouvrir* |
+| **Windows 10/11** | `…_x64-setup.exe`, sans droits administrateur | *Informations complémentaires* → *Exécuter quand même* |
+| **Windows, parc de postes** | `…_x64_fr-FR.msi` | Idem |
+
+> [!NOTE]
+> Les applications ne sont pas encore signées, d’où l’avertissement au premier lancement. Si macOS indique que l’app « est endommagée », lancez `xattr -cr /Applications/MyLabelZebra.app` dans le Terminal.
+
+Il n’y a pas de mise à jour automatique : installez la nouvelle version par-dessus l’ancienne, vos étiquettes sont conservées.
+
+### Version web, avec Docker
+
+```bash
+git clone https://github.com/Pradotec/mylabelzebra.git
+cd mylabelzebra
+docker compose up -d
+```
+
+Ouvrez ensuite <http://localhost:8080>. Pour un autre port : `MLZ_PORT=9000 docker compose up -d`.
+
+L’hébergement est réservé à un usage personnel ou interne (voir la [licence](#licence)). Autres hébergements, HTTPS et proxy : [docs/installation.md](docs/installation.md).
+
+## Prise en main
+
+1. **Choisissez un format** : le menu de taille, en haut à droite, ou un des **Modèles**.
+2. **Ajoutez des éléments** avec la barre d’outils : *Texte*, *Code-barres*, *QR*, *Image*, *Forme*, *Tableau*. Les réglages courants de l’élément sélectionné sont sur la deuxième barre, les autres dans *Propriétés*.
+3. **Importez vos données** : *Données* → *Importer un fichier CSV ou Excel*, ou collez des cellules. Cliquez sur une colonne pour insérer son champ.
+4. **Choisissez l’imprimante par défaut** dans le menu de l’imprimante, puis cliquez sur **Imprimer**.
+5. **Enregistrez** avec Ctrl+S. *Fichier* → *Exporter l’étiquette* crée un fichier à sauvegarder ou à partager.
+
+Les champs acceptent des filtres :
+
+| Champ | Résultat |
+| --- | --- |
+| `{{prix\|prix}}` | `12,50 €` |
+| `{{nom\|maj}}` | Nom en majuscules |
+| `{{fabrication\|jours:+21\|date:JJ/MM/AAAA}}` | Date de fabrication + 21 jours |
+| `{{?Lot}}` | Valeur demandée à l’impression |
+| `{{numero}}` | Numéro de série |
+
+<details>
+<summary><b>Raccourcis clavier utiles</b></summary>
+
+<br>
+
+| Raccourci | Action |
+| --- | --- |
+| Ctrl+P | Imprimer tout de suite |
+| Ctrl+Maj+P | Ouvrir la fenêtre d’impression |
+| Ctrl+S | Enregistrer |
+| Ctrl+Z / Ctrl+Y | Annuler / rétablir |
+| Ctrl+D | Dupliquer |
+| Ctrl+G | Grouper |
+| Ctrl+Maj+L | Verrouiller la position (le contenu reste modifiable) |
+| Entrée ou double-clic | Modifier le texte |
+| Espace maintenu | Déplacer la vue |
+| Ctrl+0 | Ajuster à la fenêtre |
+
+Sur macOS, Cmd remplace Ctrl. [Liste complète](docs/editeur.md#raccourcis-clavier).
+
+</details>
+
+## Imprimantes
+
+| Langage | Imprimantes | App de bureau | Web | Export |
+| --- | --- | :---: | :---: | :---: |
+| **ZPL** | Zebra et compatibles | ✅ | Browser Print | `.zpl` |
+| **EPL / ESim** | Zebra LP / TLP 2844…, Honeywell et Intermec en ESim | ✅ | — | `.epl` |
+| **Direct Protocol** | Honeywell et Intermec PC42, PC43, PM43, PD43… | ✅ | — | `.dp` |
+| **IPL** | Intermec PF4i, PM4i, PX4i, EasyCoder… | ✅ | — | `.ipl` |
+| **Pilote du système** | Imprimantes de bureau, planches Avery | ✅ | ✅ | PDF, PNG, JPG, SVG |
+
+- **Connexion** : l’app de bureau envoie directement sur le réseau (port 9100) ou par la file d’impression du système, utile en USB. Dans le navigateur, il faut installer [Zebra Browser Print](https://www.zebra.com/us/en/support-downloads/software/printer-software/browser-print.html).
+- **Voyant** : vert si l’imprimante réseau est en ligne, rouge si elle est hors ligne ou injoignable.
+- **Diagnostic** : langage accepté, modèle, état et support, selon ce que l’imprimante sait répondre. Rien n’est imprimé.
+
+> [!IMPORTANT]
+> L’impression directe et la détection ont été testées avec des imprimantes **simulées**, d’après les manuels des fabricants, et pas encore sur du matériel réel. Faites un essai avant une mise en production, et [signalez](https://github.com/Pradotec/mylabelzebra/issues) ce qui ne va pas.
+
+Détails et réglages : [docs/impression-et-export.md](docs/impression-et-export.md).
 
 ## Fonctionnalités
 
-- **Éditeur visuel** : texte (ajustement automatique à la boîte, texte courbé, inversé), codes-barres, QR codes (URL, Wi-Fi, vCard), images (seuil et tramage pour l’impression thermique), 22 formes, symboles d’entretien textile, pictogrammes de danger, tableaux. Calques, groupes, alignement et répartition, repères intelligents, règles en mm ou en pouces, annuler/rétablir sur 80 étapes.
-- **20 symbologies** (moteur bwip-js) : CODE 128, GS1-128, EAN-13, EAN-8, UPC-A, UPC-E, CODE 39, CODE 93, ITF, SSCC-18, Codabar, Data Matrix, GS1 DataMatrix, PDF417, Aztec, GS1 QR Code, QR GS1 Digital Link, GS1 DataBar (omnidirectionnel, empilé, Expanded) — validation immédiate des clés de contrôle.
-- **Fusion de données** : CSV/TSV, Excel (`.xlsx`, `.xls`, `.xlsm`), OpenDocument (`.ods`), copier-coller depuis un tableur, lien Google Sheets. Champs `{{colonne}}` avec **filtres** (`{{prix|prix}}`, `{{date|jours:+5|date:JJ/MM/AAAA}}`, `calc`, `prixkg`, `si`/`sinon`…), conditions d’affichage, valeurs saisies à l’impression `{{?Lot}}`, numérotation `{{numero}}`, `{{#pos}}/{{#total}}`, `{{#sscc}}`.
-- **GS1 et logistique** : assistant GS1-128 / Digital Link par identifiants d’application, compteur SSCC sans doublon avec journal, EAN-13 à poids/prix variable, contrôle des dimensions des codes logistiques.
-- **Étiquetage alimentaire** (aide, pas un conseil réglementaire) : allergènes en gras, DLC/DDM, tableau nutritionnel, rôles INCO et vérification des mentions, hauteur de x, estampille sanitaire, signe ℮, bibliothèque de pictogrammes.
-- **Impression et export** : Zebra Browser Print (choix de l’imprimante, lecture des réglages, état), ZPL natif (texte, codes, formes) ou tout en image `^GFA`, PDF, PNG, JPG, SVG, planches A4/Letter (Avery) avec calibrage, rouleaux de 2 ou 3 étiquettes de front, aperçu thermique, historique d’impression avec réimpression à l’identique.
-- **Outils** : visionneuse et vérificateur ZPL (conversion en étiquette modifiable), étiquettes transporteur (ZPL tel quel, PDF/images convertis en ZPL), générateurs de code-barres et de QR code.
-- **Intégration** : impression pilotée par un lien (`?modele=…&data=…&imprimer=zebra`) ou par `window.postMessage`, avec confirmation à la première utilisation.
-- **Application de bureau** macOS et Windows (Tauri) : même interface, impression Zebra directe sur le réseau (port 9100) ou par l’imprimante du système, sans Browser Print — voir [docs/application-bureau.md](docs/application-bureau.md).
-- **16 modèles** prêts à l’emploi, formats Zebra, Rollo, DYMO, Brother, logistique et ronds ; PWA utilisable hors ligne ; interface en français et en anglais ; adaptée au mobile.
+<details open>
+<summary><b>Éditeur</b></summary>
 
-## Démarrage rapide
+- Texte ajusté à sa boîte, courbé ou inversé ; images tramées pour l’impression thermique ; 22 formes, symboles d’entretien textile, pictogrammes de danger, tableaux.
+- Calques, groupes, alignement, repères, règles en mm ou en pouces, 80 étapes d’annulation.
+- Interface **simple** (barres d’outils en haut) ou **complète** (barres latérales), en français et en anglais, utilisable sur mobile.
 
-Prérequis : **Node.js 22.13 ou plus récent** (Node 22 LTS ou 24) et npm. Vite 5 fonctionne dès Node 18, mais `pdfjs-dist` 6 (lecture des PDF transporteur) déclare `node >= 22.13`.
+</details>
 
-```bash
-git clone <url-du-depot> mylabelzebra
-cd mylabelzebra
-npm ci              # installe les dépendances exactes de package-lock.json
-npm run dev         # serveur de développement : http://localhost:5173
-npm test            # tests unitaires (Vitest)
-npm run build       # vérification TypeScript + build de production dans dist/
-npm run preview     # sert dist/ (service worker et mode hors ligne actifs)
-```
+<details>
+<summary><b>Codes-barres et GS1</b></summary>
 
-Sous Windows, lancez ces commandes dans PowerShell. Le dossier `dist/` est un site statique : il peut être servi par n’importe quel serveur web (voir [Installation](docs/installation.md)).
+- CODE 128, CODE 39, CODE 93, ITF, Codabar, EAN-13, EAN-8, UPC-A, UPC-E, SSCC-18, GS1-128, GS1 DataBar (omnidirectionnel, empilé, Expanded).
+- QR Code, Data Matrix, GS1 DataMatrix, PDF417, Aztec, GS1 QR Code, GS1 Digital Link.
+- Clés de contrôle vérifiées à la saisie, assistant GS1, compteur SSCC sans doublon, EAN-13 à poids ou prix variable.
 
-## Installation avec Docker
+</details>
 
-L’image construit l’application puis la sert avec nginx (utilisateur non root, port 8080, ~80 Mo). Elle est destinée à un **usage personnel ou interne** : mettre l’application à disposition de tiers (service hébergé, SaaS) est interdit sans accord écrit — voir la [licence](#licence).
+<details>
+<summary><b>Données</b></summary>
 
-```bash
-docker compose up -d          # construit l’image et démarre le conteneur
-# → http://localhost:8080
-docker compose down           # arrête et supprime le conteneur
-```
+- CSV, TSV, Excel, OpenDocument, copier-coller depuis un tableur, lien Google Sheets.
+- Filtres de prix, de date et de calcul, conditions d’affichage, numérotation, valeurs saisies à l’impression.
 
-Port différent : `MLZ_PORT=9000 docker compose up -d` (ou `MLZ_PORT=9000` dans un fichier `.env`). Sans Compose :
+</details>
 
-```bash
-docker build -t mylabelzebra .
-docker run -d --name mylabelzebra -p 8080:8080 --restart unless-stopped mylabelzebra
-```
+<details>
+<summary><b>Étiquetage alimentaire</b> (une aide, pas un conseil réglementaire)</summary>
 
-Détails (cache, en-têtes, HTTPS, procédure de test) : [docs/installation.md](docs/installation.md#docker).
+- Allergènes en gras, DLC et DDM, tableau nutritionnel, vérification des mentions INCO et de la hauteur de x.
+- Estampille sanitaire, signe ℮, bibliothèque de pictogrammes.
 
-## Utilisation en 5 minutes
+</details>
 
-1. **Créer une étiquette** : choisissez la taille et la résolution dans la barre du haut (ex. 4″ × 2″, 203 dpi), ou partez d’un modèle (bouton **Modèles** à gauche). Ajoutez un **Texte**, un **Code-barres**, un **QR**, une image ou une forme depuis la barre de gauche ; modifiez-les dans le panneau de propriétés.
-2. **Importer des données** : panneau **Données** (à droite) → *Importer un fichier CSV ou Excel*, collez directement des cellules copiées depuis un tableur, ou indiquez un lien Google Sheets publié en CSV. Une ligne = une étiquette ; cochez les lignes à imprimer.
-3. **Insérer des champs** : cliquez sur le nom d’une colonne pour insérer `{{colonne}}` dans l’élément sélectionné. Ajoutez des filtres : `{{prix|prix}}` → `12,50 €`, `{{nom|maj}}`, `{{fabrication|jours:+21|date:JJ/MM/AAAA}}`. Le curseur sous l’étiquette fait défiler les lignes.
-4. **Imprimer** :
-   - **Imprimante Zebra** : installez [Zebra Browser Print](https://www.zebra.com/us/en/support-downloads/software/printer-software/browser-print.html), puis **Imprimer** → *Imprimante Zebra* ; l’étiquette est envoyée en ZPL.
-   - **Sans Browser Print** : *Options* → *Télécharger le ZPL (.zpl)* (à envoyer par vos propres moyens), ou *Télécharger en PDF…*, ou **Imprimer** → *Cet ordinateur* (impression navigateur à 100 %).
-5. **Enregistrer** : bouton **Enregistrer** (Ctrl+S) ; vos étiquettes sont dans *Mes étiquettes* (jusqu’à 50, stockées dans ce navigateur). *Options* → *Exporter l’étiquette* produit un fichier JSON pour la sauvegarder ou la partager.
+<details>
+<summary><b>Impression, export et outils</b></summary>
 
-![Panneau de données](docs/images/donnees.png)
+- Impression rapide, file d’impression, historique avec réimpression à l’identique, rouleaux de plusieurs étiquettes de front.
+- **Mode poste** : on scanne un code, l’étiquette sort.
+- Visionneuse et vérificateur ZPL, avec conversion en étiquette modifiable.
+- Étiquettes transporteur : ZPL envoyé tel quel, PDF et images convertis en ZPL.
+- Impression pilotée par un lien ou par `postMessage` : [docs/integration.md](docs/integration.md).
+
+</details>
 
 ## Confidentialité
 
-MyLabelZebra est une application 100 % côté navigateur :
+Aucun compte, aucune télémétrie, aucun envoi de vos étiquettes ou de vos données à un serveur.
 
-- aucun compte, aucune télémétrie, aucun envoi de vos étiquettes ou de vos données à un serveur ;
-- les étiquettes enregistrées, l’historique d’impression, le compteur SSCC et les préférences sont stockés **localement** (IndexedDB et localStorage) dans le navigateur utilisé — ils ne sont ni synchronisés ni sauvegardés ailleurs : exportez vos étiquettes en JSON pour les conserver ;
-- les seules requêtes réseau sortantes sont celles que vous déclenchez : le service local **Zebra Browser Print** sur votre poste (`127.0.0.1:9100` / `9101`) et le lien **Google Sheets** que vous saisissez ;
-- le serveur qui héberge l’application (nginx, Netlify…) ne sert que des fichiers statiques.
+- **Stockage** : étiquettes, historique, compteur SSCC et préférences restent sur l’appareil. Ils ne sont **ni synchronisés ni sauvegardés** : exportez les étiquettes importantes.
+- **Réseau** : l’application ne contacte que vos imprimantes, Zebra Browser Print sur votre poste et le lien Google Sheets que vous saisissez.
 
 ## Limites connues
+
+<details>
+<summary>Afficher la liste</summary>
+
+<br>
 
 - Planches Avery : les dimensions suivent les gabarits publiés (marges et pas vérifiés pour retomber exactement sur la page), mais chaque imprimante de bureau décale un peu la page. Faites une impression test sur papier ordinaire à 100 %, puis corrigez avec « Calibrage de l’imprimante » (décalage X/Y en mm) dans la fenêtre des planches.
 - La visionneuse ZPL gère les orientations N/R/I/B (`^A`, `^FW`, codes-barres) et les origines `^FO`/`^FT`, mais elle imite les polices Zebra : `^A0` est rendue par une linéale grasse condensée, les polices bitmap A–H par une police à chasse fixe aux mêmes dimensions de cellule. L’aperçu reste approximatif au pixel près.
 - Le texte natif ZPL utilise la police `^A0` de l’imprimante, dont les métriques diffèrent d’Arial. Dès qu’une ligne frôle le bord de sa boîte, ou que la police n’est pas une sans-serif courante, le texte est envoyé en image pour rester fidèle à l’écran. L’option « ZPL : envoyer ce texte en image » force ce comportement pour un texte donné.
 - ZPL et gris : une imprimante thermique n’imprime que des points noirs. Les gris (textes, formes, fond) sont donc tramés (trame ordonnée 8×8 alignée sur les points d’impression), avec une densité égale au gris choisi. Les codes-barres et QR restent toujours en noir pur pour rester lisibles.
 - Changer la taille de l’étiquette met le contenu à l’échelle et le recentre (« Adapter à la taille »), ou le garde tel quel en le ramenant dans l’étiquette (« Garder la taille ») : réglage dans le menu de taille.
-- Zebra Browser Print n’a pas pu être testé faute d’imprimante. La lecture des réglages et des états repose sur la documentation ZPL (`~HI`, `^HH`, `~HS`).
 - Allergènes : le repérage se fait sur une liste de mots (français) ; il ne remplace pas la vérification réglementaire de la liste d’ingrédients. Un mot ambigu (« noix » seul, « crème » d’un dessert sans lait…) est mis en gras par prudence ; ajoutez les cas propres à vos recettes dans la liste complémentaire. Plus généralement, les aides à l’étiquetage alimentaire ne sont **pas un conseil réglementaire**.
 - Formats : un `|` ne peut pas figurer dans l’argument d’un filtre (`remplacer`, `defaut`). `date:` lit les dates jour/mois/année (convention française) : une date américaine mm/jj/aaaa sera mal lue.
 - GS1-128 : la reconstruction « (AI)valeur » dans la visionneuse ZPL repose sur une table des longueurs d’AI courantes ; un AI exotique est affiché comme Code 128 brut (barres identiques). Les caractères GS1 autorisés dans les AI alphanumériques sont limités aux lettres sans accent, chiffres et ponctuation simple (pas d’espace).
@@ -103,29 +217,51 @@ MyLabelZebra est une application 100 % côté navigateur :
 - `bwip-js` (moteur de codes-barres, ~240 Ko compressé) reste le plus gros fichier chargé au démarrage. jsPDF, JSZip, SheetJS et pdf.js ne sont chargés qu’au premier export, import Excel ou import PDF.
 - `xlsx` est la version 0.20.3 distribuée par SheetJS (cdn.sheetjs.com), qui corrige les failles de la 0.18.5 de npm : `npm ci` doit pouvoir joindre `cdn.sheetjs.com`.
 
+</details>
+
 ## Documentation
 
-Le guide complet (en français) est dans [`docs/`](docs/README.md) :
-
-| Thème | Fichier |
+| Utiliser | Installer et intégrer |
 | --- | --- |
-| Installation (local, Docker, hébergement statique) | [docs/installation.md](docs/installation.md) |
-| Éditeur, raccourcis clavier | [docs/editeur.md](docs/editeur.md) |
-| Données, champs et filtres | [docs/donnees-et-fusion.md](docs/donnees-et-fusion.md) |
-| Codes-barres et GS1 | [docs/codes-barres-gs1.md](docs/codes-barres-gs1.md) |
-| Étiquetage alimentaire | [docs/etiquetage-alimentaire.md](docs/etiquetage-alimentaire.md) |
-| Impression et export | [docs/impression-et-export.md](docs/impression-et-export.md) |
-| Étiquettes transporteur | [docs/etiquettes-transporteur.md](docs/etiquettes-transporteur.md) |
-| Visionneuse et vérificateur ZPL | [docs/visionneuse-zpl.md](docs/visionneuse-zpl.md) |
-| Intégration (lien, postMessage) | [docs/integration.md](docs/integration.md) |
-| FAQ et dépannage | [docs/faq.md](docs/faq.md) |
-| Développement | [docs/developpement.md](docs/developpement.md) |
-| Application de bureau (macOS, Windows) | [docs/application-bureau.md](docs/application-bureau.md) |
-| Migration vers Rust (analyse, feuille de route) | [docs/migration-rust.md](docs/migration-rust.md) |
+| [Éditeur et raccourcis](docs/editeur.md) | [Installation et hébergement](docs/installation.md) |
+| [Données, champs et filtres](docs/donnees-et-fusion.md) | [Application de bureau](docs/application-bureau.md) |
+| [Codes-barres et GS1](docs/codes-barres-gs1.md) | [Impression pilotée](docs/integration.md) |
+| [Étiquetage alimentaire](docs/etiquetage-alimentaire.md) | [Développement](docs/developpement.md) |
+| [Impression et export](docs/impression-et-export.md) | [Feuille de route Rust](docs/migration-rust.md) |
+| [Étiquettes transporteur](docs/etiquettes-transporteur.md) | [Contribuer](CONTRIBUTING.md) |
+| [Visionneuse ZPL](docs/visionneuse-zpl.md) | [FAQ et dépannage](docs/faq.md) |
 
-## Contribuer
+## Développement
 
-Les signalements de bugs et propositions sont les bienvenus : voir [CONTRIBUTING.md](CONTRIBUTING.md). Avant une pull request : `npx tsc --noEmit`, `npm test` et `npm run build` doivent passer (c’est ce que vérifie la CI GitHub Actions, avec la construction de l’image Docker).
+Interface en React et TypeScript, application de bureau en [Tauri 2](https://tauri.app), envoi aux imprimantes en Rust. Il faut **Node.js 22.13+**, et [Rust](https://rustup.rs) avec les [prérequis de Tauri](https://tauri.app/start/prerequisites/) pour l’app de bureau.
+
+```bash
+npm ci
+npm run dev              # version web : http://localhost:5173
+npm run desktop:dev      # application de bureau
+npm test                 # tests de l’interface
+npm run build            # types + version web dans dist/
+cargo test --workspace   # tests Rust
+```
+
+| Dossier | Contenu |
+| --- | --- |
+| `src/` | Interface, rendu, données |
+| `src/zpl/`, `src/printLang/` | Génération ZPL, EPL, DP, IPL et détection du langage |
+| `src-tauri/` | Application de bureau |
+| `crates/mlz-printer/` | Envoi direct aux imprimantes |
+| `docs/` | Documentation |
+
+Le travail se fait sur **`dev`**. Une nouvelle version fusionnée dans **`main`** publie automatiquement les installateurs. Bugs et propositions sont les bienvenus : voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## English
+
+MyLabelZebra is a label designer for thermal and office printers, available as a macOS / Windows app and as a self-hosted web app. Design labels with text, 20 barcode symbologies, images and tables, merge CSV / Excel data, and print in **ZPL, EPL, Honeywell Direct Protocol or Intermec IPL**, or export to PDF, PNG, JPG and SVG. Your labels and data stay on your device.
+
+- **Install**: get the [latest release](https://github.com/Pradotec/mylabelzebra/releases/latest), or run `docker compose up -d` and open <http://localhost:8080>.
+- **Language**: *Préférences* → *Langue*, or add `?lang=en` to the web address.
+- **Hardware**: direct printing has only been tested against simulated printers so far.
+- **License**: source-available, **not open source**. Free for study, personal and internal use; commercial use is subject to a 5 % revenue share; hosting for third parties requires written agreement. See [LICENSE](LICENSE). Documentation is in French.
 
 ## Licence
 
@@ -139,4 +275,4 @@ MyLabelZebra est publié sous la **Commercial Source License – Revenue Share v
 
 Ce résumé est indicatif : **seul le texte du fichier [LICENSE](LICENSE) fait foi.**
 
-Bibliothèques principales : React, Konva / react-konva, bwip-js, jsPDF, JSZip, PapaParse, SheetJS (xlsx), pdf.js, zustand, lucide-react — chacune sous sa propre licence. « Zebra », « ZPL », « Avery », « DYMO », « Brother », « Rollo » et « GS1 » sont des marques de leurs propriétaires respectifs ; ce projet n’est affilié à aucun d’eux.
+Bibliothèques principales : React, Konva / react-konva, bwip-js, jsPDF, JSZip, PapaParse, SheetJS (xlsx), pdf.js, zustand, lucide-react — chacune sous sa propre licence. « Zebra », « ZPL », « Avery », « DYMO », « Brother », « Rollo », « Honeywell », « Intermec » et « GS1 » sont des marques de leurs propriétaires respectifs ; ce projet n’est affilié à aucun d’eux.
