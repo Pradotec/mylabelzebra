@@ -35,7 +35,9 @@ export interface SystemPrinter {
 
 export const nativePrinters = {
   system: () => invokeNative<SystemPrinter[]>('printers_system'),
-  write: (uid: string, data: string, timeoutMs?: number) => invokeNative<void>('printer_write', { uid, data, timeoutMs }),
+  /** `binary` : un caractère = un octet (U+0000 à U+00FF), pour les images EPL et DP. */
+  write: (uid: string, data: string, timeoutMs?: number, binary?: boolean) =>
+    invokeNative<void>('printer_write', { uid, data, timeoutMs, binary: binary || undefined }),
   query: (uid: string, cmd: string, timeoutMs?: number) => invokeNative<string>('printer_query', { uid, cmd, timeoutMs }),
 };
 

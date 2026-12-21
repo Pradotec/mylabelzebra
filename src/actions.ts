@@ -1,3 +1,4 @@
+import { generateJobsLang, LANG_BINARY, langLabel } from './printLang';
 import { useStore } from './store';
 import type { LabelDoc, LabelElement, SavedLabel, Symbology, TextEl, MarkKind, MarkEl } from './types';
 import { BASE_DPI } from './types';
@@ -335,6 +336,8 @@ export async function sendToZebra(zpl: string, advanceSerial = true): Promise<bo
       return false;
     }
     if (r.state === 'unknown' && !r.unsupported && !window.confirm(readinessMessage(r) + '\n\n' + t('Envoyer quand même ?'))) return false;
+    const lang = zebra.printerLang(dev);
+    if (lang !== 'zpl' && !window.confirm(t('{p} est réglée en {l} : ce code ZPL risque d’être imprimé tel quel ou ignoré.', { p: dev.name, l: langLabel(lang) }) + '\n\n' + t('Envoyer quand même ?'))) return false;
     const saved = zebra.savedSettings(dev);
     const pre = zebra.settingsZpl({ darkness: saved.darkness, speed: saved.speed });
     await zebra.write(dev, pre + zpl, Math.max(20000, Math.ceil(zpl.length / 20000) * 1000));
@@ -483,7 +486,13 @@ export async function sendJobsToZebra(doc: LabelDoc, jobs: PrintJob[], o: { ctl?
   const chunks = splitChunks(jobs, size, !docUsesSscc(doc));
   const total = labelCount(jobs);
   const saved = zebra.savedSettings(dev);
-  const pre = zebra.settingsZpl({ darkness: saved.darkness, speed: saved.speed });
+  const lang = zebra.printerLang(dev);
+  const pre = lang === 'zpl' ? zebra.settingsZpl({ darkness: saved.darkness, speed: saved.speed }) : '';
+  /** Paquet dans le langage de l'imprimante (EPL, DP, IPL : étiquette entière en image) */
+  const program = (chunk: PrintJob[], first: boolean) =>
+    lang === 'zpl'
+      ? (first ? pre : '') + generateJobsZpl(doc, chunk)
+      : generateJobsLang(doc, chunk, lang, { invert: saved.invert, flip: saved.flip, ...(first ? { darkness: saved.darkness, speed: saved.speed } : {}) });
   const sent: PrintJob[] = [];
   let forceUnknown = false;
   let error: string | undefined;
@@ -502,6 +511,8 @@ export async function sendJobsToZebra(doc: LabelDoc, jobs: PrintJob[], o: { ctl?
   outer: for (let i = 0; i < chunks.length; i++) {
     // 1. état de l'imprimante
     for (;;) {
+      // l'état (~HS) n'existe qu'en ZPL
+      if (lang !== 'zpl') break;
       const r = await zebra.checkReady(dev);
       if (r.state === 'ready' || (r.state === 'unknown' && (forceUnknown || r.unsupported))) break;
       const d = await ask(readinessMessage(r), r.state === 'unknown');
@@ -513,10 +524,14 @@ export async function sendJobsToZebra(doc: LabelDoc, jobs: PrintJob[], o: { ctl?
     }
     // 2. envoi du paquet
     ctl.update({ chunk: i + 1 });
-    const zpl = (i === 0 ? pre : '') + generateJobsZpl(doc, chunks[i]);
+    const zpl = program(chunks[i], i === 0);
     try {
-      await zebra.write(dev, zpl, Math.max(20000, Math.ceil(zpl.length / 20000) * 1000));
+      await zebra.write(dev, zpl, Math.max(20000, Math.ceil(zpl.length / 20000) * 1000), LANG_BINARY[lang]);
     } catch (e) {
+      if (e instanceof zebra.BinaryNotSupported) {
+        error = t('Le langage {l} envoie des images binaires : impression directe possible seulement avec l’application de bureau (ou exportez le fichier {l}).', { l: langLabel(lang) });
+        break;
+      }
       const msg = isBrowserPrintDown(e)
         ? t('Zebra Browser Print ne répond plus (paquet {i}/{n}).', { i: i + 1, n: chunks.length })
         : t('Erreur d’envoi du paquet {i}/{n} : {m}', { i: i + 1, n: chunks.length, m: (e as Error).message });

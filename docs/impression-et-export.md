@@ -57,6 +57,32 @@ Après une impression Zebra du lot, le départ de la numérotation avance automa
 
 > Zebra Browser Print n’a pas pu être testé faute d’imprimante. La lecture des réglages et des états repose sur la documentation ZPL (`~HI`, `^HH`, `~HS`).
 
+## Autres langages : EPL / ESim, Direct Protocol, IPL
+
+En plus du ZPL, MyLabelZebra imprime directement sur les imprimantes qui parlent :
+
+| Langage | Imprimantes | Fichier |
+|---|---|---|
+| **EPL / ESim** | Zebra EPL2 (LP / TLP 2844…), émulation ESim des Honeywell et Intermec | `.epl` |
+| **Direct Protocol (DP)** | Honeywell et Intermec récentes (PC42, PC43, PM43, PD43, PX…) en Fingerprint / DP | `.dp` |
+| **IPL** | Intermec (PF / PM / PX « i », EasyCoder, 3400…) ou modèles récents réglés en IPL | `.ipl` |
+
+**Choix du langage** : fenêtre *Imprimante* → *Langage d’impression*.
+- **Automatique** (par défaut) : deviné d’après le nom et le modèle de l’imprimante. Une mention dans le nom du pilote (« (EPL) », « ESim », « DP », « IPL ») l’emporte ; « Honeywell PC42t » donne DP, « Intermec PF4i » IPL, « LP 2844 » EPL ; ZPL faute d’indice.
+- **Détecter** interroge l’imprimante (ZPL `~HI`, puis EPL `UQ`) ; si elle ne répond pas (DP, IPL, imprimante du système), le langage est deviné d’après son nom. Une imprimante réseau ajoutée dans l’application de bureau est détectée tout de suite.
+- Le langage est mémorisé pour chaque imprimante.
+
+**Fonctionnement** : en EPL, DP et IPL, chaque étiquette est envoyée **en image** à la résolution de l’imprimante (commande `GW` en EPL, `PRBUF` en DP, Direct Graphics en IPL). Le rendu est identique à l’aperçu, sans dépendre des polices ni des codes-barres de l’imprimante. Copies, lots, numérotation et rouleaux à plusieurs colonnes fonctionnent comme en ZPL.
+
+- **Retourner l’image (180°)** : si l’étiquette sort à l’envers.
+- **Inverser noir et blanc** (EPL) : si l’étiquette sort en négatif (certaines émulations).
+- La noirceur (0–30) devient `D` 0–15 en EPL, la vitesse `S` ; en DP et IPL, elles restent réglées dans l’imprimante.
+- L’état de l’imprimante (papier, tête ouverte) n’est lu qu’en ZPL.
+- **Navigateur** : EPL et DP contiennent des données binaires que Zebra Browser Print ne transmet pas : utilisez l’application de bureau, ou exportez le fichier. IPL (texte seul) passe par Browser Print.
+- **Exporter** → *Télécharger en EPL / DP / IPL* produit le fichier, à envoyer par exemple avec `copy /b etiquette.epl \\poste\imprimante` ou `lp -o raw`.
+
+Non testé sur une imprimante réelle : les flux suivent les manuels des fabricants et sont vérifiés par décodage automatique.
+
 ## Résolution (DPI)
 
 Le document a une résolution de **203, 300 ou 600 dpi** (menu de taille), qui doit correspondre à la tête d’impression de l’imprimante Zebra. Elle détermine le ZPL (coordonnées en points), le calcul des modules des codes-barres et la trame des gris. Les PNG et JPG sont produits à la résolution du document, les PDF à 203, 300 ou 600 dpi au choix.

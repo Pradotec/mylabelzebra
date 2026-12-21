@@ -8,6 +8,8 @@
  *   aux imprimantes du système (file Windows / CUPS en mode brut). Ces imprimantes ont
  *   `provider: 'mlz-native'` ; leur `uid` est `tcp://hôte:port` ou `spool://nom`.
  */
+import { guessLang, langFromResponse } from './printLang/detect';
+import type { PrintLang } from './printLang/encode';
 import { prefGet, prefSet } from './storage';
 import { isDesktop, nativePrinters, type SystemPrinter } from './platform';
 
@@ -22,6 +24,12 @@ export interface ZebraDevice {
 }
 
 export interface PrinterSettings {
+  /** Langage d'impression ; absent = détection automatique */
+  lang?: PrintLang;
+  /** EPL : bit à 1 = noir (certaines émulations) */
+  invert?: boolean;
+  /** EPL, DP, IPL : image retournée de 180° */
+  flip?: boolean;
   darkness?: number;
   speed?: number;
   dpi?: number;
@@ -188,8 +196,16 @@ async function browserPrintList(ms = 6000): Promise<ZebraDevice[]> {
   }
 }
 
-export async function write(device: ZebraDevice, data: string, ms = 20000): Promise<void> {
-  if (isNative(device)) return nativePrinters.write(device.uid, data, ms);
+/** Envoi binaire impossible sans l'application de bureau */
+export class BinaryNotSupported extends Error {}
+
+/**
+ * Envoie des données à l'imprimante. `binary` : un caractère = un octet (images EPL et DP),
+ * possible seulement en envoi direct (application de bureau).
+ */
+export async function write(device: ZebraDevice, data: string, ms = 20000, binary = false): Promise<void> {
+  if (isNative(device)) return nativePrinters.write(device.uid, data, ms, binary);
+  if (binary && /[\x80-\xff]/.test(data)) throw new BinaryNotSupported('Ce langage envoie des images binaires : utilisez l’application de bureau (envoi direct).');
   const r = await call('/write', { method: 'POST', body: JSON.stringify({ device, data }), headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }, ms);
   if (!r.ok) throw new Error('Erreur d’envoi (' + r.status + ')');
 }
@@ -344,6 +360,29 @@ export function settingsZpl(s: PrinterSettings): string {
 const key = (d: ZebraDevice) => 'zebra.settings.' + (d.uid || d.name);
 export const savedSettings = (d: ZebraDevice) => prefGet<PrinterSettings>(key(d), {});
 export const saveSettings = (d: ZebraDevice, s: PrinterSettings) => prefSet(key(d), s);
+
+/** Langage deviné d'après le nom, le fabricant et le modèle (ZPL faute d'indice). */
+export const guessedLang = (d: ZebraDevice, s: PrinterSettings = savedSettings(d)): PrintLang =>
+  guessLang(d.name, d.manufacturer, s.model) ?? 'zpl';
+
+/** Langage d'impression : choisi pour l'imprimante, sinon deviné. */
+export function printerLang(d: ZebraDevice): PrintLang {
+  const s = savedSettings(d);
+  return s.lang ?? guessedLang(d, s);
+}
+
+/**
+ * Interroge l'imprimante pour reconnaître son langage (ZPL ~HI, puis EPL UQ). Envoi direct
+ * ou Browser Print ; null si elle ne répond à aucune des deux (DP, IPL ou spouleur).
+ */
+export async function probeLang(d: ZebraDevice): Promise<PrintLang | null> {
+  if (isSpool(d)) return null;
+  const hi = await query(d, '~HI', 4).catch(() => '');
+  if (langFromResponse('zpl', hi)) return 'zpl';
+  const uq = await query(d, '\nUQ\n', 4).catch(() => '');
+  if (langFromResponse('epl', uq)) return 'epl';
+  return null;
+}
 export const lastPrinter = () => prefGet<ZebraDevice | null>('zebra.last', null);
 export const rememberPrinter = (d: ZebraDevice | null) => prefSet('zebra.last', d);
 

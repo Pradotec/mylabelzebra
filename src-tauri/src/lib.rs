@@ -33,11 +33,22 @@ async fn printers_system() -> Result<Vec<SystemPrinter>, String> {
 }
 
 /// Envoie du ZPL (ou toute commande) tel quel à l'imprimante `uid`.
+///
+/// Avec `binary`, chaque caractère (U+0000 à U+00FF) devient un octet : c'est ainsi que
+/// passent les images binaires d'EPL (`GW`) et de Direct Protocol (`PRBUF`).
 #[tauri::command]
-async fn printer_write(uid: String, data: String, timeout_ms: Option<u64>) -> Result<(), String> {
+async fn printer_write(uid: String, data: String, timeout_ms: Option<u64>, binary: Option<bool>) -> Result<(), String> {
     let target = Target::parse(&uid).map_err(|e| e.to_string())?;
     let t = timeout(timeout_ms, 20_000);
-    blocking(move || mlz_printer::write(&target, data.as_bytes(), t)).await
+    let bytes = if binary.unwrap_or(false) { latin1_bytes(&data)? } else { data.into_bytes() };
+    blocking(move || mlz_printer::write(&target, &bytes, t)).await
+}
+
+/// Convertit une chaîne « un caractère = un octet » en octets.
+fn latin1_bytes(data: &str) -> Result<Vec<u8>, String> {
+    data.chars()
+        .map(|c| u8::try_from(u32::from(c)).map_err(|_| format!("caractère hors octet dans les données binaires : U+{:04X}", u32::from(c))))
+        .collect()
 }
 
 /// Envoie une commande et renvoie la réponse de l'imprimante (imprimantes réseau).
@@ -110,7 +121,13 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::percent_decode;
+    use super::{latin1_bytes, percent_decode};
+
+    #[test]
+    fn latin1_maps_chars_to_bytes() {
+        assert_eq!(latin1_bytes("A\u{0}\u{ff}\u{80}").unwrap(), vec![0x41, 0, 0xff, 0x80]);
+        assert!(latin1_bytes("€").is_err());
+    }
 
     #[test]
     fn decodes_uri_components() {

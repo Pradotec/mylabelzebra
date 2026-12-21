@@ -19,6 +19,8 @@ Tout le reste (éditeur, données, codes-barres, exports, historique, SSCC) fonc
 
 L'adresse IP s'imprime avec la configuration de l'imprimante (maintenir le bouton FEED quelques secondes sur la plupart des modèles). Donnez-lui une adresse fixe (réservation DHCP) pour ne pas avoir à la ressaisir.
 
+Les imprimantes Honeywell et Intermec (Direct Protocol, ESim, IPL) et les Zebra EPL sont aussi prises en charge : voir « Autres langages » dans `impression-et-export.md`.
+
 ## Installer
 
 La dernière version se télécharge dans les **Releases** du dépôt (publiques).

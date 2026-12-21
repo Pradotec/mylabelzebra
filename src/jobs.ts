@@ -17,11 +17,13 @@ import { withSsccRange, SsccCommitError, LOG_KEY, type SsccAssignment, type Sscc
 import { kvGet, kvSet, kvDel, kvUpdate, isQuotaError, storageErrorMessage } from './storage';
 import { isCancelled } from './progress';
 import { generateJobsZpl } from './zpl/generate';
+import { generateJobsLang } from './printLang';
+import * as zebra from './zebra';
 import { sendJobsToZebra, labelCount, mergeJobs, skipLabels } from './actions';
 import { enqueue, type QueueCtl } from './printQueue';
 import { printOnComputer, downloadPdf, downloadPdfZip, downloadImage, downloadSvg, downloadSheetsPdf, sheetSlots } from './export';
 import { sheetById } from './sizes';
-import { copyText, downloadText, safeFileName, uid } from './util';
+import { copyText, downloadBlob, downloadText, safeFileName, uid } from './util';
 import { t } from './i18n';
 
 export type JobKind =
@@ -34,6 +36,9 @@ export type JobKind =
   | 'svg'
   | 'zpl-copie'
   | 'zpl-fichier'
+  | 'epl-fichier'
+  | 'dp-fichier'
+  | 'ipl-fichier'
   | 'planches-pdf'
   | 'planches';
 
@@ -47,6 +52,9 @@ export const JOB_LABELS: Record<JobKind, string> = {
   svg: 'SVG',
   'zpl-copie': 'ZPL copié',
   'zpl-fichier': 'Fichier .zpl',
+  'epl-fichier': 'Fichier .epl (EPL / ESim)',
+  'dp-fichier': 'Fichier .dp (Direct Protocol)',
+  'ipl-fichier': 'Fichier .ipl (IPL)',
   'planches-pdf': 'Planches (PDF)',
   planches: 'Planches (impression)',
 };
@@ -437,7 +445,25 @@ async function produce(doc: LabelDoc, kind: Exclude<JobKind, 'zebra'>, jobs: Pri
     case 'zpl-fichier':
       downloadText(generateJobsZpl(doc, jobs), safeFileName(doc.name) + '.zpl');
       return true;
+    case 'epl-fichier':
+    case 'dp-fichier':
+    case 'ipl-fichier': {
+      const lang = kind === 'epl-fichier' ? 'epl' : kind === 'dp-fichier' ? 'dp' : 'ipl';
+      // retournement / inversion réglés pour l'imprimante choisie, si elle parle ce langage
+      const dev = zebra.lastPrinter();
+      const s = dev && zebra.printerLang(dev) === lang ? zebra.savedSettings(dev) : {};
+      const data = generateJobsLang(doc, jobs, lang, { flip: s.flip, invert: s.invert });
+      downloadBlob(new Blob([latin1Bytes(data)], { type: 'application/octet-stream' }), safeFileName(doc.name) + '.' + lang);
+      return true;
+    }
   }
+}
+
+/** Chaîne « un caractère = un octet » → octets */
+function latin1Bytes(s: string): Uint8Array {
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0xff;
+  return out;
 }
 
 /** Copie figée du document pour un travail */

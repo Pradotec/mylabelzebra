@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen, Trash2, Copy, Pencil, HelpCircle, Printer, Monitor, RefreshCw, AlertTriangle, CheckCircle2, Download, FileDown, Grid3x3, Barcode, QrCode, Plus, ExternalLink, Settings2, History, RotateCcw, FormInput, Play } from 'lucide-react';
+import { FolderOpen, Trash2, Copy, Pencil, HelpCircle, Printer, Monitor, RefreshCw, AlertTriangle, CheckCircle2, Download, FileDown, Grid3x3, Barcode, QrCode, Plus, ExternalLink, Search, Settings2, History, RotateCcw, FormInput, Play } from 'lucide-react';
 import { useStore } from '../store';
 import { Modal, NumField, Seg, Check } from './ui';
 import { t, tc, getLang, setLang, LANGS } from '../i18n';
@@ -11,6 +11,7 @@ import { startJob, listHistory, clearHistory, deleteHistory, reprint, resumeHist
 import { runUntilQueued, toastQueuedBehind, selectZebra } from '../quickPrint';
 import { QuickPrintSettings } from './SetupBar';
 import * as zebra from '../zebra';
+import { LANGS as PRINT_LANGS, langLabel, type PrintLang } from '../printLang/detect';
 import { isDesktop } from '../platform';
 import { SHEETS, sheetById, sizeLabel } from '../sizes';
 import { SYMBOLOGIES, encodeBarcode, encodeQr, is2D } from '../render/codes';
@@ -798,6 +799,7 @@ export function ZebraPanel() {
       setNetAddr('');
       setPrinters((ps) => [dev, ...ps.filter((p) => p.uid !== dev.uid)]);
       choose(dev);
+      void detectLang(dev, true);
     } catch {
       st.toast(t('Adresse invalide : saisissez une adresse IP ou un nom d’hôte, éventuellement suivi de « :port ».'), 'error');
     }
@@ -869,9 +871,35 @@ export function ZebraPanel() {
       setBusy('');
     }
   };
+  const setPrintLang = (lang: PrintLang | undefined) => {
+    if (!cur) return;
+    const next = { ...settings, lang };
+    setSettings(next);
+    zebra.saveSettings(cur, next);
+  };
+  /** Interroge l'imprimante ; sinon langage deviné d'après le nom et le modèle. */
+  const detectLang = async (p = cur, quiet = false) => {
+    if (!p) return;
+    setBusy('lang');
+    try {
+      const probed = await zebra.probeLang(p).catch(() => null);
+      const lang = probed ?? zebra.guessedLang(p);
+      const next = { ...zebra.savedSettings(p), lang };
+      zebra.saveSettings(p, next);
+      if (cur?.uid === p.uid || quiet) setSettings(next);
+      st.toast(probed ? t('Langage reconnu : {l}', { l: langLabel(lang) }) : t('L’imprimante n’a pas répondu en ZPL ni en EPL : langage deviné d’après son nom ({l}).', { l: langLabel(lang) }), probed ? 'ok' : 'info');
+    } finally {
+      setBusy('');
+    }
+  };
+  const lang = cur ? (settings.lang ?? zebra.guessedLang(cur, settings)) : 'zpl';
   const apply = async () => {
     if (!cur) return;
     zebra.saveSettings(cur, settings);
+    if (lang !== 'zpl') {
+      st.toast(t('Réglages mémorisés pour {p} (envoyés avec chaque impression)', { p: cur.name }), 'ok');
+      return;
+    }
     try {
       await zebra.write(cur, zebra.settingsZpl(settings));
       st.toast(t('Réglages envoyés et mémorisés pour {p}', { p: cur.name }), 'ok');
@@ -933,7 +961,7 @@ export function ZebraPanel() {
                   <Plus size={14} /> {t('Ajouter')}
                 </button>
               </div>
-              <div className="hint">{t('Envoi direct en ZPL sur le port 9100, sans Zebra Browser Print. Les imprimantes du système (USB) reçoivent le ZPL en mode brut : utilisez le pilote ZDesigner ; leur état ne peut pas être lu.')}</div>
+              <div className="hint">{t('Envoi direct sur le port 9100 (ZPL, EPL, DP ou IPL), sans Zebra Browser Print. Les imprimantes du système (USB) reçoivent les données en mode brut : utilisez le pilote du fabricant (ZDesigner, Honeywell…) ; leur état ne peut pas être lu.')}</div>
             </div>
           )}
           <button className="btn sm flat" onClick={detect}>
@@ -942,17 +970,48 @@ export function ZebraPanel() {
           {cur && (
             <div className="sec">
               <div className="sec-t">{t('Réglages de {p}', { p: cur.name })}</div>
+              <div className="row" style={{ alignItems: 'flex-end' }}>
+                <label className="f" style={{ flex: 1 }}>
+                  {t('Langage d’impression')}
+                  <select className="inp" value={settings.lang ?? ''} onChange={(e) => setPrintLang((e.target.value || undefined) as PrintLang | undefined)}>
+                    <option value="">{t('Automatique ({l})', { l: langLabel(zebra.guessedLang(cur, settings)) })}</option>
+                    {PRINT_LANGS.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn sm" disabled={!!busy} onClick={() => detectLang()} title={t('Interroge l’imprimante (ZPL, puis EPL) ; sinon déduit le langage de son nom et de son modèle')}>
+                  <Search size={14} /> {t('Détecter')}
+                </button>
+              </div>
+              {lang !== 'zpl' && (
+                <>
+                  <div className="hint">{t('En {l}, chaque étiquette est envoyée en image à la résolution de l’imprimante : le rendu est identique à l’aperçu.', { l: langLabel(lang) })}</div>
+                  <div className="row">
+                    <Check checked={!!settings.flip} onChange={(v) => setSettings({ ...settings, flip: v || undefined })} title={t('Si l’étiquette sort à l’envers')}>
+                      {t('Retourner l’image (180°)')}
+                    </Check>
+                    {lang === 'epl' && (
+                      <Check checked={!!settings.invert} onChange={(v) => setSettings({ ...settings, invert: v || undefined })} title={t('Si l’étiquette sort en négatif')}>
+                        {t('Inverser noir et blanc')}
+                      </Check>
+                    )}
+                  </div>
+                </>
+              )}
               <div className="row">
-                <button className="btn sm" disabled={!!busy || zebra.isSpool(cur)} onClick={read}>
+                <button className="btn sm" disabled={!!busy || zebra.isSpool(cur) || lang !== 'zpl'} onClick={read}>
                   {t('Lire les réglages de l’imprimante')}
                 </button>
-                <button className="btn sm" disabled={!!busy || zebra.isSpool(cur)} onClick={checkStatus}>
+                <button className="btn sm" disabled={!!busy || zebra.isSpool(cur) || lang !== 'zpl'} onClick={checkStatus}>
                   {t('Vérifier l’état')}
                 </button>
               </div>
               {settings.model && <div className="hint">{t('Modèle : {m}', { m: settings.model })}</div>}
               <div className="grid3">
-                <NumField label={t('Noirceur (0–30)')} decimals={0} min={0} max={30} value={settings.darkness ?? NaN} onChange={(v) => setSettings({ ...settings, darkness: v })} />
+                <NumField label={lang === 'epl' ? t('Noirceur (0–30, divisée par 2 en EPL)') : t('Noirceur (0–30)')} decimals={0} min={0} max={30} value={settings.darkness ?? NaN} onChange={(v) => setSettings({ ...settings, darkness: v })} />
                 <NumField label={t('Vitesse (ips)')} decimals={0} min={1} max={14} value={settings.speed ?? NaN} onChange={(v) => setSettings({ ...settings, speed: v })} />
                 <label className="f">
                   DPI

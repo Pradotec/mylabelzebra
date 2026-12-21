@@ -229,6 +229,15 @@ function useMenuItems(onQueue: () => void, onStation: () => void) {
         <button className="mi" onClick={go(() => startJob('zpl-fichier'))}>
           <Download size={16} /> {t('Télécharger le ZPL (.zpl)')}
         </button>
+        <button className="mi" onClick={go(() => startJob('epl-fichier'))} title={t('Zebra EPL2 et émulation ESim (Honeywell, Intermec) : étiquette en image')}>
+          <Download size={16} /> {t('Télécharger en EPL / ESim (.epl)')}
+        </button>
+        <button className="mi" onClick={go(() => startJob('dp-fichier'))} title={t('Honeywell / Intermec Direct Protocol et Fingerprint : étiquette en image')}>
+          <Download size={16} /> {t('Télécharger en Direct Protocol (.dp)')}
+        </button>
+        <button className="mi" onClick={go(() => startJob('ipl-fichier'))} title={t('Intermec Printer Language : étiquette en image')}>
+          <Download size={16} /> {t('Télécharger en IPL (.ipl)')}
+        </button>
       </>
     ),
     zplViewer: (go: Go) => (

@@ -114,4 +114,35 @@ describe('application de bureau', () => {
     downloadText('^XA^XZ', 'étiquette.zpl');
     await vi.waitFor(() => expect(calls.some((c) => c.cmd === 'save_file')).toBe(true));
   });
+
+  it('langage : deviné d’après le nom, choisi, envoi binaire en un octet par caractère', async () => {
+    const honey = zebra.addNetworkPrinter('Honeywell PC42t', '10.0.0.3');
+    expect(zebra.printerLang(honey)).toBe('dp');
+    const quai = zebra.addNetworkPrinter('Quai 2', '10.0.0.4');
+    expect(zebra.printerLang(quai)).toBe('zpl');
+    zebra.saveSettings(quai, { lang: 'epl' });
+    expect(zebra.printerLang(quai)).toBe('epl');
+    await zebra.write(quai, 'GW\xff\x00', 30000, true);
+    expect(calls[calls.length - 1]).toEqual({ cmd: 'printer_write', args: { uid: 'tcp://10.0.0.4:9100', data: 'GW\xff\x00', timeoutMs: 30000, binary: true } });
+  });
+
+  it('détection : réponse EPL à UQ, aucune réponse → langage deviné ailleurs', async () => {
+    const dev = zebra.addNetworkPrinter('', '10.0.0.5');
+    hsResponse = '';
+    mockIPC((cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === 'printer_query') return (args as { cmd: string }).cmd.includes('UQ') ? 'UKQ1935HLU     V4.70.1A\r\n' : '';
+      return null;
+    });
+    expect(await zebra.probeLang(dev)).toBe('epl');
+    mockIPC(() => '');
+    expect(await zebra.probeLang(dev)).toBeNull();
+  });
+});
+
+describe('navigateur : langages binaires', () => {
+  it('EPL / DP binaire refusé par Browser Print', async () => {
+    const dev = { name: 'LP2844', uid: 'usb1', connection: 'usb', deviceType: 'printer' } as zebra.ZebraDevice;
+    await expect(zebra.write(dev, 'GW\xff', 1000, true)).rejects.toBeInstanceOf(zebra.BinaryNotSupported);
+  });
 });
