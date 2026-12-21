@@ -69,8 +69,30 @@ En plus du ZPL, MyLabelZebra imprime directement sur les imprimantes qui parlent
 
 **Choix du langage** : fenêtre *Imprimante* → *Langage d’impression*.
 - **Automatique** (par défaut) : deviné d’après le nom et le modèle de l’imprimante. Une mention dans le nom du pilote (« (EPL) », « ESim », « DP », « IPL ») l’emporte ; « Honeywell PC42t » donne DP, « Intermec PF4i » IPL, « LP 2844 » EPL ; ZPL faute d’indice.
-- **Détecter** interroge l’imprimante (ZPL `~HI`, puis EPL `UQ`) ; si elle ne répond pas (DP, IPL, imprimante du système), le langage est deviné d’après son nom. Une imprimante réseau ajoutée dans l’application de bureau est détectée tout de suite.
 - Le langage est mémorisé pour chaque imprimante.
+
+### Imprimante en ligne et diagnostic
+
+Un **voyant** indique l’état de chaque imprimante, dans la barre d’outils (imprimante par défaut, vérifiée chaque minute) et dans la fenêtre *Imprimante* (toutes les 15 s tant qu’elle est ouverte) :
+
+| Voyant | Signification |
+|---|---|
+| vert « En ligne (12 ms) » | l’imprimante accepte la connexion |
+| rouge « Hors ligne (port fermé) » | la machine répond mais le port d’impression est fermé |
+| rouge « Injoignable » | aucune réponse : éteinte, en veille profonde ou hors du réseau |
+| gris | état non disponible (file du système) ou pas de réponse via Browser Print |
+
+Dans l’application de bureau, le voyant ne fait qu’ouvrir une connexion : **rien n’est envoyé ni imprimé**. Dans le navigateur, il demande l’état `~HS` (imprimantes ZPL seulement).
+
+Le bouton **Diagnostic** interroge l’imprimante, sans rien imprimer, et affiche :
+- la **connexion** et son délai ;
+- le **langage accepté**, confirmé par la réponse de l’imprimante, sinon déduit de sa page web (application de bureau), sinon de son nom. Un langage confirmé ou lu sur la page web est mémorisé ;
+- le **modèle** et le micrologiciel ;
+- l’**état** : prête, en pause, plus de papier, tête ouverte, plus de ruban… (ZPL, DP, IPL) ;
+- le **support** : étiquettes à intervalle, marque noire ou continu, thermique direct ou transfert, largeur et longueur, résolution (ZPL, EPL) ;
+- le détail des échanges, pour le dépannage.
+
+Ordre des requêtes, de la plus sûre à la moins sûre, en s’arrêtant dès qu’un langage répond : ZPL (`~HI`, `~HS`, `^HH`), IPL (`<ENQ>`), EPL (`UQ`), puis Direct Protocol (`?VERSION$(1)`, `?PRSTAT`). La requête DP n’est jamais envoyée à une imprimante connue en EPL, où une ligne commençant par « P » lance une impression. Une imprimante qui accepte la connexion sans répondre est réinterrogée après 1,5 s, le temps de sortir de veille. Si elle reste muette (DP ou IPL sans retour d’état, veille), le diagnostic l’indique : choisissez alors le langage à la main.
 
 **Fonctionnement** : en EPL, DP et IPL, chaque étiquette est envoyée **en image** à la résolution de l’imprimante (commande `GW` en EPL, `PRBUF` en DP, Direct Graphics en IPL). Le rendu est identique à l’aperçu, sans dépendre des polices ni des codes-barres de l’imprimante. Copies, lots, numérotation et rouleaux à plusieurs colonnes fonctionnent comme en ZPL.
 

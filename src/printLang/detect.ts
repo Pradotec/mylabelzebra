@@ -35,13 +35,3 @@ export function guessLang(...hints: (string | undefined)[]): PrintLang | null {
   if (/zebra|zdesigner|\b(Z[DTMQ]\d{2,3}|GK4|GX4|GC4|ZT\d)/i.test(s)) return 'zpl';
   return null;
 }
-
-/** Réponse d'une imprimante à une requête de configuration → langage reconnu. */
-export function langFromResponse(lang: PrintLang, reply: string): boolean {
-  const r = reply.trim();
-  if (!r) return false;
-  // ~HI : « \x02ZT410-300dpi,V75.20.01Z,12,8176KB\x03 » ; UQ : « UKQ1935HLU V4.70.1A … »
-  if (lang === 'zpl') return /^\x02?[^\r\n]*,V\d/.test(r) || /\bV\d+\.\d+\.\d+Z\b/.test(r);
-  if (lang === 'epl') return /^UKQ|\bV\d+\.\d+/m.test(r) && !/,V\d/.test(r);
-  return false;
-}

@@ -33,12 +33,23 @@ export interface SystemPrinter {
   isDefault: boolean;
 }
 
+export interface NativePing {
+  online: boolean;
+  ms: number;
+  reason?: 'refused' | 'timeout' | 'unresolved' | 'error';
+  message?: string;
+}
+
 export const nativePrinters = {
   system: () => invokeNative<SystemPrinter[]>('printers_system'),
   /** `binary` : un caractère = un octet (U+0000 à U+00FF), pour les images EPL et DP. */
   write: (uid: string, data: string, timeoutMs?: number, binary?: boolean) =>
     invokeNative<void>('printer_write', { uid, data, timeoutMs, binary: binary || undefined }),
   query: (uid: string, cmd: string, timeoutMs?: number) => invokeNative<string>('printer_query', { uid, cmd, timeoutMs }),
+  /** connexion seule : l'imprimante est-elle en ligne ? */
+  ping: (uid: string, timeoutMs?: number) => invokeNative<NativePing>('printer_ping', { uid, timeoutMs }),
+  /** page d'accueil web de l'imprimante (port 80) */
+  http: (uid: string, timeoutMs?: number) => invokeNative<string>('printer_http', { uid, timeoutMs }),
 };
 
 /**

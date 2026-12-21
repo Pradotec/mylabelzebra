@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bitmap } from '../zpl/gfa';
 import { dpPrbuf, dpRll, encodeDp, encodeEpl, encodeIpl, eplGwBytes, iplRle, rotate180 } from './encode';
-import { guessLang, langFromResponse } from './detect';
+import { guessLang } from './detect';
 
 /** Image à partir de lignes « #. » */
 function bm(rows: string[]): Bitmap {
@@ -202,10 +202,4 @@ describe('détection du langage', () => {
     expect(guessLang(name)).toBe(lang);
   });
 
-  it('reconnaît les réponses ~HI et UQ', () => {
-    expect(langFromResponse('zpl', '\x02ZT410-300dpi,V75.20.01Z,12,8176KB\x03')).toBe(true);
-    expect(langFromResponse('zpl', '')).toBe(false);
-    expect(langFromResponse('epl', 'UKQ1935HLU     V4.70.1A\r\nS/N: 42A000000\r\n')).toBe(true);
-    expect(langFromResponse('epl', '\x02ZT410-300dpi,V75.20.01Z,12,8176KB\x03')).toBe(false);
-  });
 });

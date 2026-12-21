@@ -1,3 +1,4 @@
+import { OnlineDot, onlineText, useOnline } from './PrinterStatus';
 import { useState } from 'react';
 import { Printer, ChevronDown, Ruler, Grid3x3, Monitor, Check, Settings2, Zap, SlidersHorizontal, Layers } from 'lucide-react';
 import { useStore } from '../store';
@@ -27,6 +28,9 @@ export function PrinterChip({ compact }: { compact?: boolean }) {
   const [searching, setSearching] = useState(false);
   const cur = st.printer === 'zebra' ? zebra.lastPrinter() : null;
   const name = defaultPrinterName();
+  // imprimante par défaut : vérifiée toutes les minutes ; liste : à l'ouverture du menu
+  useOnline(cur ? [cur] : [], 60000);
+  useOnline(devs, 20000, open);
   const onOpen = (o: boolean) => {
     setOpen(o);
     if (!o) return;
@@ -44,8 +48,9 @@ export function PrinterChip({ compact }: { compact?: boolean }) {
       onOpenChange={onOpen}
       style={{ minWidth: 260 }}
       button={(_, toggle) => (
-        <button className="chip-btn" onClick={toggle} aria-label={t('Imprimante par défaut')} title={name ? t('Imprimante par défaut : {p}', { p: name }) : t('Choisir une imprimante')}>
+        <button className="chip-btn" onClick={toggle} aria-label={t('Imprimante par défaut')} title={name ? t('Imprimante par défaut : {p}', { p: name }) + (cur ? ' — ' + onlineText(cur).text : '') : t('Choisir une imprimante')}>
           {st.printer === 'computer' ? <Monitor size={16} /> : <Printer size={16} />}
+          {cur && <OnlineDot dev={cur} />}
           <span className={'chip-name ' + (compact ? 'sb-hide' : 'hide-sm')}>{name ?? t('Choisir une imprimante')}</span>
           <ChevronDown size={14} />
         </button>
@@ -73,7 +78,7 @@ export function PrinterChip({ compact }: { compact?: boolean }) {
                 close();
               }}
             >
-              <Printer size={16} /> {d.name}
+              <Printer size={16} /> {d.name} <OnlineDot dev={d} />
               {cur?.uid === d.uid && <Check size={15} className="k" />}
             </button>
           ))}

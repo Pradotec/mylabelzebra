@@ -204,6 +204,92 @@ pub fn query(target: &Target, cmd: &[u8], timeout: Duration) -> Result<Vec<u8>> 
     Ok(out)
 }
 
+/// Résultat d'un test de connexion (imprimante en ligne ?).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Ping {
+    pub online: bool,
+    /// durée d'établissement de la connexion
+    pub ms: u64,
+    /// sans connexion : `refused` (machine joignable, port fermé), `timeout` (aucune
+    /// réponse : éteinte, en veille profonde ou hors du réseau), `unresolved` (nom
+    /// inconnu), `error`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+/// Ouvre puis referme une connexion sur le port de l'imprimante, sans rien envoyer.
+pub fn ping(target: &Target, timeout: Duration) -> Ping {
+    let Target::Tcp { host, port } = target else {
+        return Ping {
+            online: false,
+            ms: 0,
+            reason: Some("error"),
+            message: Some("file d'impression du système : état non disponible".into()),
+        };
+    };
+    let start = Instant::now();
+    let ms = |s: Instant| s.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+    match connect(host, *port, timeout) {
+        Ok(s) => {
+            let _ = s.shutdown(Shutdown::Both);
+            Ping {
+                online: true,
+                ms: ms(start),
+                reason: None,
+                message: None,
+            }
+        }
+        Err(e) => {
+            let reason = match &e {
+                Error::Timeout => "timeout",
+                Error::Io(io) if io.kind() == ErrorKind::ConnectionRefused => "refused",
+                Error::Io(io) if matches!(io.kind(), ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable) => "timeout",
+                Error::BadTarget(_) => "unresolved",
+                Error::Io(io) if io.to_string().contains("failed to lookup") || io.to_string().contains("not known") => "unresolved",
+                _ => "error",
+            };
+            Ping {
+                online: false,
+                ms: ms(start),
+                reason: Some(reason),
+                message: Some(e.to_string()),
+            }
+        }
+    }
+}
+
+/// Page d'accueil du serveur web de l'imprimante (port 80) : nom du modèle et langage y
+/// figurent souvent (« ZTC ZT410-203dpi ZPL », « Honeywell PC43t »). 64 Kio au plus.
+pub fn http_home(target: &Target, timeout: Duration) -> Result<String> {
+    let Target::Tcp { host, .. } = target else {
+        return Err(Error::Unsupported("file d'impression du système : pas de page web"));
+    };
+    let start = Instant::now();
+    let mut s = connect(host, 80, CONNECT_TIMEOUT.min(timeout))?;
+    let h = host.trim_start_matches('[').trim_end_matches(']');
+    let host_header = if h.contains(':') { format!("[{h}]") } else { h.to_string() };
+    s.write_all(format!("GET / HTTP/1.0\r\nHost: {host_header}\r\nUser-Agent: MyLabelZebra\r\nConnection: close\r\n\r\n").as_bytes())?;
+    let mut out = Vec::new();
+    let mut buf = [0u8; 4096];
+    while out.len() < 64 * 1024 {
+        let left = timeout.saturating_sub(start.elapsed());
+        if left.is_zero() {
+            break;
+        }
+        s.set_read_timeout(Some(left))?;
+        match s.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => out.extend_from_slice(&buf[..n]),
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) if matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) && !out.is_empty() => break,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(String::from_utf8_lossy(&out).into_owned())
+}
+
 /// Imprimantes déclarées dans le système. Une liste vide n'est pas une erreur.
 pub fn system_printers() -> Result<Vec<SystemPrinter>> {
     spool::list()
@@ -367,5 +453,44 @@ mod tests {
             query(&Target::Spool { name: "x".into() }, b"~HS", Duration::from_secs(1)),
             Err(Error::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn ping_online_refused_and_timeout() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let p = ping(
+            &Target::Tcp {
+                host: "127.0.0.1".into(),
+                port,
+            },
+            Duration::from_secs(2),
+        );
+        assert!(p.online, "{p:?}");
+        drop(l);
+        let p = ping(
+            &Target::Tcp {
+                host: "127.0.0.1".into(),
+                port,
+            },
+            Duration::from_secs(2),
+        );
+        assert_eq!((p.online, p.reason), (false, Some("refused")));
+        let p = ping(
+            &Target::Tcp {
+                host: "nom-inexistant.invalid".into(),
+                port: 9100,
+            },
+            Duration::from_secs(2),
+        );
+        assert_eq!((p.online, p.reason), (false, Some("unresolved")), "{p:?}");
+        let p = ping(&Target::Spool { name: "x".into() }, Duration::from_secs(1));
+        assert!(!p.online);
+    }
+
+    #[test]
+    fn http_home_needs_port_80() {
+        // port 80 non disponible en test : seule la cible système est vérifiée
+        assert!(http_home(&Target::Spool { name: "x".into() }, Duration::from_secs(1)).is_err());
     }
 }

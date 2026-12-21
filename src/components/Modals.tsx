@@ -12,6 +12,8 @@ import { runUntilQueued, toastQueuedBehind, selectZebra } from '../quickPrint';
 import { QuickPrintSettings } from './SetupBar';
 import * as zebra from '../zebra';
 import { LANGS as PRINT_LANGS, langLabel, type PrintLang } from '../printLang/detect';
+import { reachLabel, type Diagnosis } from '../printLang/probe';
+import { OnlineDot, onlineText, refreshOnline, useOnline } from './PrinterStatus';
 import { isDesktop } from '../platform';
 import { SHEETS, sheetById, sizeLabel } from '../sizes';
 import { SYMBOLOGIES, encodeBarcode, encodeQr, is2D } from '../render/codes';
@@ -780,6 +782,61 @@ export function ExportDialog() {
 }
 
 // ---------- Zebra ----------
+const MEDIA_KIND: Record<string, string> = { gap: 'Étiquettes à intervalle', mark: 'Étiquettes à marque noire', continuous: 'Support continu' };
+const MEDIA_METHOD: Record<string, string> = { direct: 'thermique direct', transfer: 'transfert thermique (ruban)' };
+const SOURCE: Record<Diagnosis['source'], string> = { reply: 'confirmé par l’imprimante', web: 'd’après sa page web', name: 'deviné d’après son nom', default: 'par défaut' };
+
+/** Résultat du diagnostic d'une imprimante. */
+function DiagnosisCard({ d }: { d: Diagnosis }) {
+  const r = reachLabel(d);
+  const conn =
+    d.reach === 'online' ? t('En ligne ({n} ms)', { n: d.ms ?? 0 }) : d.reach === 'offline' ? t('Hors ligne (port fermé)') : d.reach === 'unreachable' ? t('Injoignable (éteinte ou hors réseau)') : d.answered ? t('En ligne (répond à Browser Print)') : t('Non testable (Browser Print ou file du système)');
+  const m = d.media;
+  const media = m && [m.kind && t(MEDIA_KIND[m.kind]), m.method && t(MEDIA_METHOD[m.method]), m.widthDots && m.lengthDots && `${m.widthDots} × ${m.lengthDots} ${t('points')}`, m.dpi && `${m.dpi} dpi`].filter(Boolean).join(' · ');
+  return (
+    <div className="diag" role="status">
+      <dl>
+        <dt>{t('Connexion')}</dt>
+        <dd>{conn}</dd>
+        <dt>{t('Langage accepté')}</dt>
+        <dd>
+          <b>{langLabel(d.best)}</b> — {t(SOURCE[d.source])}
+        </dd>
+        {(d.model || d.firmware) && (
+          <>
+            <dt>{t('Modèle')}</dt>
+            <dd>{[d.model, d.firmware].filter(Boolean).join(' · ')}</dd>
+          </>
+        )}
+        <dt>{t('État')}</dt>
+        <dd className={r.tone === 'ok' ? 'okmsg' : r.tone === 'err' ? 'err' : undefined}>
+          {d.problems.length ? d.problems.map((p) => t(p)).join(' · ') : t(r.text)}
+          {d.wokeUp ? ' · ' + t('sortie de veille') : ''}
+        </dd>
+        {media && (
+          <>
+            <dt>{t('Support')}</dt>
+            <dd>{media}</dd>
+          </>
+        )}
+        {d.web && (
+          <>
+            <dt>{t('Page web')}</dt>
+            <dd>{d.web}</dd>
+          </>
+        )}
+      </dl>
+      {!d.answered && d.reach === 'online' && <div className="hint">{t('L’imprimante accepte la connexion mais ne répond à aucun langage : elle est peut-être en veille, ou en Direct Protocol / IPL sans retour d’état. Réessayez après l’avoir réveillée, ou choisissez le langage à la main.')}</div>}
+      {d.log.length > 0 && (
+        <details>
+          <summary>{t('Échanges avec l’imprimante')}</summary>
+          <pre>{d.log.map((l) => `${l.step} → ${JSON.stringify(l.reply.slice(0, 300)) || '""'}`).join('\n')}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function ZebraPanel() {
   const st = useStore();
   const [state, setState] = useState<'checking' | 'missing' | 'ok'>('checking');
@@ -791,6 +848,8 @@ export function ZebraPanel() {
   const desktop = isDesktop();
   const [netName, setNetName] = useState('');
   const [netAddr, setNetAddr] = useState('');
+  const [diag, setDiag] = useState<{ uid: string; d: Diagnosis } | null>(null);
+  useOnline(printers, 15000);
 
   const addNetwork = () => {
     try {
@@ -837,6 +896,7 @@ export function ZebraPanel() {
 
   const choose = (p: zebra.ZebraDevice) => {
     setCur(p);
+    setDiag(null);
     setSettings(zebra.savedSettings(p));
     selectZebra(p);
   };
@@ -877,17 +937,33 @@ export function ZebraPanel() {
     setSettings(next);
     zebra.saveSettings(cur, next);
   };
-  /** Interroge l'imprimante ; sinon langage deviné d'après le nom et le modèle. */
+  /**
+   * Diagnostic : en ligne, langage accepté (d'après ses réponses), modèle, état, support.
+   * Le langage reconnu (réponse ou page web) est mémorisé pour l'imprimante.
+   */
   const detectLang = async (p = cur, quiet = false) => {
     if (!p) return;
     setBusy('lang');
+    setDiag(null);
     try {
-      const probed = await zebra.probeLang(p).catch(() => null);
-      const lang = probed ?? zebra.guessedLang(p);
-      const next = { ...zebra.savedSettings(p), lang };
+      const d = await zebra.diagnosePrinter(p);
+      void refreshOnline(p);
+      const prev = zebra.savedSettings(p);
+      const next: zebra.PrinterSettings = { ...prev };
+      if (d.source === 'reply' || d.source === 'web') next.lang = d.best;
+      if (d.model) next.model = d.model;
+      if (d.media?.dpi && [203, 300, 600].includes(d.media.dpi)) next.dpi = d.media.dpi;
+      if (d.media?.widthDots) next.widthDots = d.media.widthDots;
+      if (d.media?.lengthDots) next.lengthDots = d.media.lengthDots;
       zebra.saveSettings(p, next);
-      if (cur?.uid === p.uid || quiet) setSettings(next);
-      st.toast(probed ? t('Langage reconnu : {l}', { l: langLabel(lang) }) : t('L’imprimante n’a pas répondu en ZPL ni en EPL : langage deviné d’après son nom ({l}).', { l: langLabel(lang) }), probed ? 'ok' : 'info');
+      if (cur?.uid === p.uid || quiet) {
+        setSettings(next);
+        setDiag({ uid: p.uid, d });
+      }
+      if (!quiet || d.reach === 'offline' || d.reach === 'unreachable') {
+        const r = reachLabel(d);
+        st.toast(d.lang ? t('{p} : {l} reconnu', { p: p.name, l: langLabel(d.lang) }) : t('{p} : {s}', { p: p.name, s: t(r.text) }), d.lang ? 'ok' : r.tone === 'err' ? 'error' : 'info');
+      }
     } finally {
       setBusy('');
     }
@@ -941,8 +1017,13 @@ export function ZebraPanel() {
           {printers.map((p) => (
             <div key={p.uid} style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
               <button className={'btn block ' + (cur?.uid === p.uid ? 'accent' : 'flat')} style={{ justifyContent: 'space-between', flex: 1 }} onClick={() => choose(p)} title={zebra.isNative(p) ? p.uid.replace(/^(tcp|spool):\/\//, '') : undefined}>
-                <span>{p.name}</span>
-                <span style={{ fontSize: 12, opacity: 0.8 }}>{connLabel(p)}</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <OnlineDot dev={p} />
+                  <span>{p.name}</span>
+                </span>
+                <span style={{ fontSize: 12, opacity: 0.8, textAlign: 'right' }}>
+                  {connLabel(p)} · {onlineText(p).text}
+                </span>
               </button>
               {zebra.isNative(p) && !zebra.isSpool(p) && (
                 <button className="btn sm flat" title={t('Retirer')} aria-label={t('Retirer')} onClick={() => removeNetwork(p)}>
@@ -982,10 +1063,11 @@ export function ZebraPanel() {
                     ))}
                   </select>
                 </label>
-                <button className="btn sm" disabled={!!busy} onClick={() => detectLang()} title={t('Interroge l’imprimante (ZPL, puis EPL) ; sinon déduit le langage de son nom et de son modèle')}>
-                  <Search size={14} /> {t('Détecter')}
+                <button className="btn sm" disabled={!!busy} onClick={() => detectLang()} title={t('Vérifie la connexion puis interroge l’imprimante (ZPL, IPL, EPL, puis Direct Protocol) : langage accepté, modèle, état, support. Rien n’est imprimé.')}>
+                  <Search size={14} /> {busy === 'lang' ? t('Diagnostic…') : t('Diagnostic')}
                 </button>
               </div>
+              {diag && diag.uid === cur.uid && <DiagnosisCard d={diag.d} />}
               {lang !== 'zpl' && (
                 <>
                   <div className="hint">{t('En {l}, chaque étiquette est envoyée en image à la résolution de l’imprimante : le rendu est identique à l’aperçu.', { l: langLabel(lang) })}</div>

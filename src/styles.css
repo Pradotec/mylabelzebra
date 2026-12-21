@@ -1385,3 +1385,71 @@ input[type='range'] {
     display: none;
   }
 }
+
+/* ---------- Imprimante en ligne ---------- */
+.online {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.online .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  flex: none;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.online.ok .dot {
+  background: var(--ok);
+}
+.online.err .dot {
+  background: var(--err);
+}
+.online.checking .dot {
+  animation: online-pulse 1s ease-in-out infinite;
+}
+@keyframes online-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .online.checking .dot {
+    animation: none;
+  }
+}
+.chip-btn .online {
+  margin-left: -2px;
+}
+.diag {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.diag dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.diag dt {
+  color: var(--ink-2);
+}
+.diag dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.diag details {
+  margin-top: 8px;
+}
+.diag pre {
+  white-space: pre-wrap;
+  font-size: 11px;
+  max-height: 180px;
+  overflow: auto;
+}

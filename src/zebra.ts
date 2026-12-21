@@ -8,7 +8,8 @@
  *   aux imprimantes du système (file Windows / CUPS en mode brut). Ces imprimantes ont
  *   `provider: 'mlz-native'` ; leur `uid` est `tcp://hôte:port` ou `spool://nom`.
  */
-import { guessLang, langFromResponse } from './printLang/detect';
+import { guessLang } from './printLang/detect';
+import { diagnose, type Diagnosis, type ProbeOptions, type ProbeTransport } from './printLang/probe';
 import type { PrintLang } from './printLang/encode';
 import { prefGet, prefSet } from './storage';
 import { isDesktop, nativePrinters, type SystemPrinter } from './platform';
@@ -371,17 +372,39 @@ export function printerLang(d: ZebraDevice): PrintLang {
   return s.lang ?? guessedLang(d, s);
 }
 
+/** Moyens d'interroger l'imprimante pour le diagnostic (aucun pour une file système). */
+export function probeTransport(d: ZebraDevice): ProbeTransport {
+  if (isSpool(d)) return {};
+  if (isNative(d))
+    return {
+      ping: () => nativePrinters.ping(d.uid, 2500),
+      query: (cmd, ms) => nativePrinters.query(d.uid, cmd, ms),
+      http: () => nativePrinters.http(d.uid, 3000),
+    };
+  // Browser Print : ni test de connexion ni page web ; lecture par /read
+  return { query: (cmd, ms) => query(d, cmd, Math.max(2, Math.round(ms / 250))) };
+}
+
+/** Diagnostic complet : en ligne, langage accepté, modèle, état, support. */
+export function diagnosePrinter(d: ZebraDevice, o?: ProbeOptions): Promise<Diagnosis> {
+  const s = savedSettings(d);
+  return diagnose(probeTransport(d), { name: d.name, manufacturer: d.manufacturer, model: s.model, lang: s.lang }, o);
+}
+
+export type OnlineState = { state: 'online' | 'offline' | 'unreachable' | 'unknown'; ms?: number; message?: string };
+
 /**
- * Interroge l'imprimante pour reconnaître son langage (ZPL ~HI, puis EPL UQ). Envoi direct
- * ou Browser Print ; null si elle ne répond à aucune des deux (DP, IPL ou spouleur).
+ * L'imprimante est-elle en ligne ? Réseau direct : connexion seule (rien n'est envoyé ni
+ * imprimé). Browser Print : réponse à ~HS. File du système : inconnu.
  */
-export async function probeLang(d: ZebraDevice): Promise<PrintLang | null> {
-  if (isSpool(d)) return null;
-  const hi = await query(d, '~HI', 4).catch(() => '');
-  if (langFromResponse('zpl', hi)) return 'zpl';
-  const uq = await query(d, '\nUQ\n', 4).catch(() => '');
-  if (langFromResponse('epl', uq)) return 'epl';
-  return null;
+export async function checkOnline(d: ZebraDevice): Promise<OnlineState> {
+  if (isSpool(d)) return { state: 'unknown' };
+  if (isNative(d)) {
+    const p = await nativePrinters.ping(d.uid, 2500).catch((e: unknown) => ({ online: false, ms: 0, reason: 'error' as const, message: String((e as Error)?.message ?? e) }));
+    return { state: p.online ? 'online' : p.reason === 'refused' ? 'offline' : p.reason === 'error' ? 'unknown' : 'unreachable', ms: p.ms, message: p.message };
+  }
+  const r = await query(d, '~HS', 3).catch(() => '');
+  return { state: r.trim() ? 'online' : 'unknown' };
 }
 export const lastPrinter = () => prefGet<ZebraDevice | null>('zebra.last', null);
 export const rememberPrinter = (d: ZebraDevice | null) => prefSet('zebra.last', d);

@@ -60,6 +60,24 @@ async fn printer_query(uid: String, cmd: String, timeout_ms: Option<u64>) -> Res
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+/// L'imprimante est-elle en ligne ? (connexion TCP seule, rien n'est envoyé)
+#[tauri::command]
+async fn printer_ping(uid: String, timeout_ms: Option<u64>) -> Result<mlz_printer::Ping, String> {
+    let target = Target::parse(&uid).map_err(|e| e.to_string())?;
+    let t = timeout(timeout_ms, 2_000);
+    tauri::async_runtime::spawn_blocking(move || mlz_printer::ping(&target, t))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Page d'accueil web de l'imprimante (identification du modèle).
+#[tauri::command]
+async fn printer_http(uid: String, timeout_ms: Option<u64>) -> Result<String, String> {
+    let target = Target::parse(&uid).map_err(|e| e.to_string())?;
+    let t = timeout(timeout_ms, 3_000);
+    blocking(move || mlz_printer::http_home(&target, t)).await
+}
+
 /// Enregistre un fichier produit par l'interface : boîte « Enregistrer sous » native.
 /// Corps de la requête : les octets bruts ; en-tête `x-file-name` : nom proposé
 /// (encodé URI). Renvoie le chemin choisi, ou rien si l'utilisateur annule.
@@ -114,7 +132,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![printers_system, printer_write, printer_query, save_file])
+        .invoke_handler(tauri::generate_handler![
+            printers_system,
+            printer_write,
+            printer_query,
+            printer_ping,
+            printer_http,
+            save_file
+        ])
         .run(tauri::generate_context!())
         .expect("démarrage de l'application");
 }

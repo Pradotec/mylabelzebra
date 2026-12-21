@@ -126,17 +126,25 @@ describe('application de bureau', () => {
     expect(calls[calls.length - 1]).toEqual({ cmd: 'printer_write', args: { uid: 'tcp://10.0.0.4:9100', data: 'GW\xff\x00', timeoutMs: 30000, binary: true } });
   });
 
-  it('détection : réponse EPL à UQ, aucune réponse → langage deviné ailleurs', async () => {
+  it('diagnostic et état en ligne passent par les commandes natives', async () => {
     const dev = zebra.addNetworkPrinter('', '10.0.0.5');
-    hsResponse = '';
     mockIPC((cmd, args) => {
       calls.push({ cmd, args });
-      if (cmd === 'printer_query') return (args as { cmd: string }).cmd.includes('UQ') ? 'UKQ1935HLU     V4.70.1A\r\n' : '';
+      if (cmd === 'printer_ping') return { online: true, ms: 7 };
+      if (cmd === 'printer_http') return '<title>Honeywell PC43t</title>';
+      if (cmd === 'printer_query') return (args as { cmd: string }).cmd.includes('UQ') ? 'UKQ1935HLU     V4.70.1A\r\nq816 Q1218,25\r\n' : '';
       return null;
     });
-    expect(await zebra.probeLang(dev)).toBe('epl');
-    mockIPC(() => '');
-    expect(await zebra.probeLang(dev)).toBeNull();
+    expect(await zebra.checkOnline(dev)).toEqual({ state: 'online', ms: 7, message: undefined });
+    const d = await zebra.diagnosePrinter(dev, { replyMs: 50, wakeMs: 0 });
+    expect(d).toMatchObject({ reach: 'online', lang: 'epl', source: 'reply', web: 'Honeywell PC43t', media: { widthDots: 816, lengthDots: 1218, kind: 'gap' } });
+    expect(calls.filter((c) => c.cmd === 'printer_query').map((c) => (c.args as { cmd: string }).cmd)).toEqual(['~HI', '\x05', '\nUQ\n']);
+    mockIPC((cmd) => (cmd === 'printer_ping' ? { online: false, ms: 2500, reason: 'timeout', message: 'délai' } : ''));
+    expect((await zebra.checkOnline(dev)).state).toBe('unreachable');
+    mockIPC((cmd) => (cmd === 'printer_ping' ? { online: false, ms: 1, reason: 'refused' } : ''));
+    expect((await zebra.checkOnline(dev)).state).toBe('offline');
+    const spool = { name: 'ZDesigner', uid: 'spool://ZDesigner', connection: 'spool', deviceType: 'printer', provider: 'mlz-native' } as zebra.ZebraDevice;
+    expect(await zebra.checkOnline(spool)).toEqual({ state: 'unknown' });
   });
 });
 

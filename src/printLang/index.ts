@@ -9,7 +9,7 @@ import { rollGeometryDots } from '../zpl/generate';
 import { encodeImages, type EncodeOptions, type LangImage, type PrintLang } from './encode';
 
 export { LANG_BINARY, type PrintLang } from './encode';
-export { LANGS, langLabel, guessLang, langFromResponse } from './detect';
+export { LANGS, langLabel, guessLang } from './detect';
 
 /** Image 1 bit d'une étiquette à la résolution d'impression. */
 function labelBitmap(doc: LabelDoc, index: number): Bitmap {
