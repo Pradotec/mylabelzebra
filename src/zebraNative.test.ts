@@ -10,6 +10,7 @@ let hsResponse = '\x02030,0,0,1245,000,0,0,0,000,0,0,0\x03\r\n\x02000,0,0,0,0,2,
 
 function desktop() {
   mockIPC((cmd, args) => {
+    if (cmd === 'pref_set') return null; // préférences : voir prefsNative.test.ts
     calls.push({ cmd, args });
     if (cmd === 'printers_system') return [{ name: 'ZDesigner GK420d', uid: 'spool://ZDesigner GK420d', isDefault: true }];
     if (cmd === 'printer_query') return hsResponse;

@@ -5,10 +5,13 @@
 //! L'interface détecte l'application (`src/platform.ts`) et appelle les commandes
 //! ci-dessous ; dans un navigateur, elle garde son fonctionnement habituel.
 
+mod prefs;
+
 use std::time::Duration;
 
 use mlz_printer::{SystemPrinter, Target};
 use tauri::ipc::{InvokeBody, Request};
+use tauri::{Manager, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 
 /// Délai maximal accepté depuis l'interface (gros travaux ZPL).
@@ -127,6 +130,12 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Enregistre une préférence de l'interface dans le fichier de l'application.
+#[tauri::command]
+fn pref_set(prefs: tauri::State<'_, prefs::Prefs>, key: String, value: serde_json::Value) -> Result<(), String> {
+    prefs.set(key, value)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -138,8 +147,19 @@ pub fn run() {
             printer_query,
             printer_ping,
             printer_http,
-            save_file
+            save_file,
+            pref_set
         ])
+        .setup(|app| {
+            let prefs = prefs::Prefs::load(app.path().app_config_dir()?.join("preferences.json"));
+            // la fenêtre (« create: false » dans tauri.conf.json) est créée ici pour que les
+            // préférences soient là avant l'interface
+            let script = prefs.init_script();
+            app.manage(prefs);
+            let conf = app.config().app.windows[0].clone();
+            WebviewWindowBuilder::from_config(app.handle(), &conf)?.initialization_script(script).build()?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("démarrage de l'application");
 }

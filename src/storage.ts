@@ -6,6 +6,7 @@
  * ouverte (navigation privée de certains navigateurs, IndexedDB absent).
  */
 import { t } from './i18n';
+import { isDesktop, invokeNative } from './platform';
 
 const DB = 'mylabelzebra';
 const STORE = 'kv';
@@ -211,9 +212,44 @@ export function _resetStorageForTests() {
   dbp = null;
 }
 
+const PREF = 'mlz.pref.';
+const RESTORED = 'mlz.prefs.restored';
+
+/** Écritures natives l'une après l'autre : la dernière valeur doit gagner */
+let nativeWrites: Promise<unknown> = Promise.resolve();
+function savePrefNative(key: string, value: unknown) {
+  nativeWrites = nativeWrites.then(() => invokeNative('pref_set', { key, value: value ?? null })).catch((e) => console.error('Préférence non enregistrée', key, e));
+}
+
+/**
+ * Application de bureau : au démarrage, reprend les préférences du fichier natif
+ * (`window.__MLZ_PREFS__`, src-tauri/src/prefs.rs). Le localStorage de la webview est écrit
+ * en différé et peut avoir perdu les derniers réglages. Celles que le fichier n'a pas encore
+ * (première ouverture après mise à jour) y sont recopiées. Un simple rechargement de la page
+ * ne reprend rien : le localStorage est alors plus récent que les valeurs du démarrage.
+ */
+export function restorePrefs() {
+  if (!isDesktop()) return;
+  const saved = (window as unknown as { __MLZ_PREFS__?: Record<string, unknown> }).__MLZ_PREFS__;
+  if (!saved) return;
+  try {
+    if (sessionStorage.getItem(RESTORED)) return;
+    sessionStorage.setItem(RESTORED, '1');
+    for (const [k, v] of Object.entries(saved)) localStorage.setItem(PREF + k, JSON.stringify(v));
+    for (const full of Object.keys(localStorage)) {
+      const k = full.slice(PREF.length);
+      if (full.startsWith(PREF) && !(k in saved)) savePrefNative(k, prefGet<unknown>(k, null));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+// avant toute lecture : le magasin d'état lit ses préférences dès son chargement
+restorePrefs();
+
 export function prefGet<T>(key: string, def: T): T {
   try {
-    const v = localStorage.getItem('mlz.pref.' + key);
+    const v = localStorage.getItem(PREF + key);
     return v == null ? def : (JSON.parse(v) as T);
   } catch {
     return def;
@@ -221,8 +257,9 @@ export function prefGet<T>(key: string, def: T): T {
 }
 export function prefSet(key: string, v: unknown) {
   try {
-    localStorage.setItem('mlz.pref.' + key, JSON.stringify(v));
+    localStorage.setItem(PREF + key, JSON.stringify(v));
   } catch {
     /* ignore */
   }
+  if (isDesktop()) savePrefNative(key, v);
 }

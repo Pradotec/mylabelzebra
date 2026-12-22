@@ -933,13 +933,18 @@ export function ZebraPanel() {
   };
   const setPrintLang = (lang: PrintLang | undefined) => {
     if (!cur) return;
-    const next = { ...settings, lang };
-    setSettings(next);
-    zebra.saveSettings(cur, next);
+    saveNow({ lang, langManual: lang ? true : undefined });
+  };
+  /** Réglage enregistré dès qu'il change, sans « Appliquer et mémoriser » */
+  const saveNow = (patch: Partial<zebra.PrinterSettings>) => {
+    if (!cur) return;
+    setSettings({ ...settings, ...patch });
+    zebra.saveSettings(cur, { ...zebra.savedSettings(cur), ...patch });
   };
   /**
    * Diagnostic : en ligne, langage accepté (d'après ses réponses), modèle, état, support.
-   * Le langage reconnu (réponse ou page web) est mémorisé pour l'imprimante.
+   * Le langage reconnu (réponse ou page web) est mémorisé pour l'imprimante, sauf si
+   * l'utilisateur en a choisi un à la main.
    */
   const detectLang = async (p = cur, quiet = false) => {
     if (!p) return;
@@ -950,7 +955,7 @@ export function ZebraPanel() {
       void refreshOnline(p);
       const prev = zebra.savedSettings(p);
       const next: zebra.PrinterSettings = { ...prev };
-      if (d.source === 'reply' || d.source === 'web') next.lang = d.best;
+      if (!prev.langManual && (d.source === 'reply' || d.source === 'web')) next.lang = d.best;
       if (d.model) next.model = d.model;
       if (d.media?.dpi && [203, 300, 600].includes(d.media.dpi)) next.dpi = d.media.dpi;
       if (d.media?.widthDots) next.widthDots = d.media.widthDots;
@@ -1022,7 +1027,7 @@ export function ZebraPanel() {
                   <span>{p.name}</span>
                 </span>
                 <span style={{ fontSize: 12, opacity: 0.8, textAlign: 'right' }}>
-                  {connLabel(p)} · {onlineText(p).text}
+                  {connLabel(p)} · {langLabel(zebra.printerLang(p))} · {onlineText(p).text}
                 </span>
               </button>
               {zebra.isNative(p) && !zebra.isSpool(p) && (
@@ -1067,16 +1072,25 @@ export function ZebraPanel() {
                   <Search size={14} /> {busy === 'lang' ? t('Diagnostic…') : t('Diagnostic')}
                 </button>
               </div>
+              <div className="hint">{t('Mémorisé pour cette imprimante, et repris à chaque démarrage.')}</div>
               {diag && diag.uid === cur.uid && <DiagnosisCard d={diag.d} />}
+              {diag && diag.uid === cur.uid && settings.langManual && (diag.d.source === 'reply' || diag.d.source === 'web') && diag.d.best !== lang && (
+                <div className="row">
+                  <span className="hint">{t('Votre choix ({a}) est conservé, mais l’imprimante semble accepter {b}.', { a: langLabel(lang), b: langLabel(diag.d.best) })}</span>
+                  <button className="btn sm" onClick={() => setPrintLang(diag.d.best)}>
+                    {t('Utiliser {l}', { l: langLabel(diag.d.best) })}
+                  </button>
+                </div>
+              )}
               {lang !== 'zpl' && (
                 <>
                   <div className="hint">{t('En {l}, chaque étiquette est envoyée en image à la résolution de l’imprimante : le rendu est identique à l’aperçu.', { l: langLabel(lang) })}</div>
                   <div className="row">
-                    <Check checked={!!settings.flip} onChange={(v) => setSettings({ ...settings, flip: v || undefined })} title={t('Si l’étiquette sort à l’envers')}>
+                    <Check checked={!!settings.flip} onChange={(v) => saveNow({ flip: v || undefined })} title={t('Si l’étiquette sort à l’envers')}>
                       {t('Retourner l’image (180°)')}
                     </Check>
                     {lang === 'epl' && (
-                      <Check checked={!!settings.invert} onChange={(v) => setSettings({ ...settings, invert: v || undefined })} title={t('Si l’étiquette sort en négatif')}>
+                      <Check checked={!!settings.invert} onChange={(v) => saveNow({ invert: v || undefined })} title={t('Si l’étiquette sort en négatif')}>
                         {t('Inverser noir et blanc')}
                       </Check>
                     )}

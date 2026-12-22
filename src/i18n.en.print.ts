@@ -194,4 +194,7 @@ export const EN_PRINT: Record<string, string> = {
   "État": "Status",
   "Support": "Media",
   "En ligne (répond à Browser Print)": "Online (answers through Browser Print)",
+  "Mémorisé pour cette imprimante, et repris à chaque démarrage.": "Remembered for this printer, and restored at every start.",
+  "Votre choix ({a}) est conservé, mais l’imprimante semble accepter {b}.": "Your choice ({a}) is kept, but the printer seems to accept {b}.",
+  "Utiliser {l}": "Use {l}",
 };

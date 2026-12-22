@@ -69,7 +69,8 @@ En plus du ZPL, MyLabelZebra imprime directement sur les imprimantes qui parlent
 
 **Choix du langage** : fenêtre *Imprimante* → *Langage d’impression*.
 - **Automatique** (par défaut) : deviné d’après le nom et le modèle de l’imprimante. Une mention dans le nom du pilote (« (EPL) », « ESim », « DP », « IPL ») l’emporte ; « Honeywell PC42t » donne DP, « Intermec PF4i » IPL, « LP 2844 » EPL ; ZPL faute d’indice.
-- Le langage est mémorisé pour chaque imprimante.
+- Le langage est mémorisé pour chaque imprimante dès qu’il est choisi, avec *Retourner l’image* et *Inverser noir et blanc*, et repris à chaque démarrage. Si l’adresse de l’imprimante change, il est repris de l’imprimante du même nom.
+- Un langage choisi à la main n’est jamais remplacé par le diagnostic, qui propose seulement de changer. *Automatique* rend la main à la détection.
 
 ### Imprimante en ligne et diagnostic
 

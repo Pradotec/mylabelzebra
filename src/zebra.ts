@@ -27,6 +27,8 @@ export interface ZebraDevice {
 export interface PrinterSettings {
   /** Langage d'impression ; absent = détection automatique */
   lang?: PrintLang;
+  /** langage choisi à la main : le diagnostic ne le remplace pas */
+  langManual?: boolean;
   /** EPL : bit à 1 = noir (certaines émulations) */
   invert?: boolean;
   /** EPL, DP, IPL : image retournée de 180° */
@@ -359,8 +361,19 @@ export function settingsZpl(s: PrinterSettings): string {
 }
 
 const key = (d: ZebraDevice) => 'zebra.settings.' + (d.uid || d.name);
-export const savedSettings = (d: ZebraDevice) => prefGet<PrinterSettings>(key(d), {});
-export const saveSettings = (d: ZebraDevice, s: PrinterSettings) => prefSet(key(d), s);
+const nameKey = (d: ZebraDevice) => 'zebra.lang.' + d.name.trim().toLowerCase();
+
+/**
+ * Réglages mémorisés de l'imprimante. Adresse ou identifiant inconnu (nouvelle IP donnée par
+ * la box, pilote réinstallé) : le langage est repris de l'imprimante du même nom.
+ */
+export function savedSettings(d: ZebraDevice): PrinterSettings {
+  return prefGet<PrinterSettings | null>(key(d), null) ?? prefGet<PrinterSettings>(nameKey(d), {});
+}
+export function saveSettings(d: ZebraDevice, s: PrinterSettings) {
+  prefSet(key(d), s);
+  prefSet(nameKey(d), { lang: s.lang, langManual: s.langManual, flip: s.flip, invert: s.invert });
+}
 
 /** Langage deviné d'après le nom, le fabricant et le modèle (ZPL faute d'indice). */
 export const guessedLang = (d: ZebraDevice, s: PrinterSettings = savedSettings(d)): PrintLang =>
