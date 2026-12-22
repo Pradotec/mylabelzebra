@@ -9,6 +9,8 @@
  * 4. inscrit le travail dans l'historique d'impression (IndexedDB, 500 entrées / 40 Mo max,
  *    une clé par entrée, documents identiques stockés une seule fois).
  */
+import { confirmOutside, outsideMessage } from './outsideGuard';
+import { outsideContent } from './render/printArea';
 import { useStore } from './store';
 import type { LabelDoc } from './types';
 import { batchJobs, promptFields, promptSpecs, docUsesSscc, type PrintJob } from './render/resolve';
@@ -531,6 +533,13 @@ export async function startJobDetailed(kind: JobKind, o: StartOpts = {}): Promis
   }
   const doc: LabelDoc = jobDoc(base, prompts);
   const jobs = jobsFor(doc, kind, opts);
+  // texte hors de l'étiquette : bloque une impression, prévient seulement pour un fichier
+  if (QUEUED_KINDS.has(kind)) {
+    if (!(await confirmOutside(doc, distinctIndices(jobs), { queue: o.queue, editable: !o.doc }))) return null;
+  } else {
+    const items = outsideContent(doc, distinctIndices(jobs));
+    if (items.length) st.toast(outsideMessage(items), 'error');
+  }
   const exec = (ctl?: QueueCtl) => runPrepared(doc, kind, jobs, opts, { ctl, prompts, source: o.source, advanceSerial: true });
   if (o.queue) return exec(o.queue);
   if (QUEUED_KINDS.has(kind)) return enqueue({ name: doc.name, kind, source: o.source, total: labelCount(jobs) }, exec);

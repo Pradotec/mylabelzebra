@@ -18,6 +18,9 @@ import { isDesktop } from '../platform';
 import { SHEETS, sheetById, sizeLabel } from '../sizes';
 import { SYMBOLOGIES, encodeBarcode, encodeQr, is2D } from '../render/codes';
 import { renderLabel, incoPrintSummary } from '../render/draw';
+import { outsideContent, outsideLabels } from '../render/printArea';
+import { outsideMessage, showOutside } from '../outsideGuard';
+import { elementLabel } from '../elements';
 import { makeBarcode, makeQr, newDoc } from '../elements';
 import { canvasToBlob, downloadBlob, copyText } from '../util';
 import { promptFields } from '../render/resolve';
@@ -121,6 +124,52 @@ export function SavedLabels() {
  * au champ suivant et valide sur le dernier. La validation est bloquée tant qu'une valeur
  * est refusée (message sous le champ, focus sur le premier champ en erreur).
  */
+/** Texte ou code hors de l'étiquette : l'impression est bloquée jusqu'à la décision */
+export function OutsideDialog() {
+  const ask = useStore((s) => s.outsideAsk);
+  const [always, setAlways] = useState(false);
+  useEffect(() => setAlways(false), [ask]);
+  if (!ask) return null;
+  const n = outsideLabels(ask.items);
+  return (
+    <Modal
+      title={t('Attention : texte hors de la zone d’impression')}
+      icon={<AlertTriangle size={20} color="var(--err)" />}
+      onClose={() => ask.resolve('cancel')}
+      footer={
+        <>
+          <button className="btn flat" onClick={() => ask.resolve(always ? 'always' : 'print')}>
+            {t('Imprimer quand même')}
+          </button>
+          <button className={'btn' + (ask.editable ? '' : ' accent')} onClick={() => ask.resolve('cancel')}>
+            {tc('Annuler', 'cancel')}
+          </button>
+          {ask.editable && (
+            <button className="btn accent" onClick={() => ask.resolve('fix')}>
+              {t('Corriger')}
+            </button>
+          )}
+        </>
+      }
+    >
+      <p style={{ marginTop: 0 }}>{t('Impression bloquée : ces éléments dépassent de l’étiquette et seraient coupés.')}</p>
+      <ul className="outside-list">
+        {ask.items.slice(0, 8).map((i) => (
+          <li key={i.el.id}>
+            <b>{elementLabel(i.el)}</b>
+            {ask.total > 1 && <span className="hint"> — {t('{n} étiquette(s) sur {t}', { n: i.indices.length, t: ask.total })}</span>}
+          </li>
+        ))}
+        {ask.items.length > 8 && <li>{t('et {n} autre(s)', { n: ask.items.length - 8 })}</li>}
+      </ul>
+      {ask.total > 1 && <div className="hint">{t('Étiquettes différentes concernées : {n} sur {t}.', { n, t: ask.total })}</div>}
+      <Check checked={always} onChange={setAlways}>
+        {t('Ne plus demander pour ces éléments tant qu’ils ne changent pas (avec « Imprimer quand même »)')}
+      </Check>
+    </Modal>
+  );
+}
+
 export function PromptDialog() {
   const ask = useStore((s) => s.promptAsk);
   const [vals, setVals] = useState<Record<string, string>>(ask?.values ?? {});
@@ -617,6 +666,7 @@ export function PrintDialog() {
   const sheet = sheetById(doc.sheet?.id);
   // mentions obligatoires INCO trop petites sur les étiquettes du lot
   const inco = useMemo(() => incoPrintSummary(doc, jobs), [doc, st.previewRow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const outside = useMemo(() => outsideContent(doc, [st.previewRow, ...jobs.map((j) => j.index)]), [doc, st.previewRow]); // eslint-disable-line react-hooks/exhaustive-deps
   // mentions alimentaires (rôles attribués) : avertissement, sans bloquer
   const food = useFoodReport();
   const foodIssues = food.missing.length + food.dateIssues.length;
@@ -669,6 +719,14 @@ export function PrintDialog() {
                 h: sizeLabel(doc.widthIn, doc.heightIn).split(' × ')[1],
                 o: doc.widthIn > doc.heightIn ? t('paysage') : t('portrait'),
               })}
+        </div>
+      )}
+      {outside.length > 0 && (
+        <div className="err" style={{ marginTop: 8 }}>
+          <AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {outsideMessage(outside)}{' '}
+          <button className="btn sm flat" onClick={() => showOutside(outside)}>
+            {t('Corriger')}
+          </button>
         </div>
       )}
       {inco.labels > 0 && (

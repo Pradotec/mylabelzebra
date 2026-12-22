@@ -4,6 +4,7 @@ import { BASE_DPI } from './types';
 import { demoDoc } from './templates';
 import { normalizeDoc, newDoc } from './elements';
 import { uid, deepClone } from './util';
+import type { OutsideAsk } from './outsideGuard';
 import { kvGet, kvSet, prefGet, prefSet, isQuotaError, storageErrorMessage } from './storage';
 import { onImageLoaded } from './render/images';
 import { t } from './i18n';
@@ -91,6 +92,8 @@ interface State {
   fitRequest: number;
   /** saisie des champs {{?Nom}} avant un travail d'impression / export */
   promptAsk: PromptAsk | null;
+  /** texte hors de la zone d'impression : décision attendue avant d'imprimer */
+  outsideAsk: OutsideAsk | null;
   /** demande d'impression venue d'un autre outil (lien / postMessage), en attente de confirmation */
   remoteRequest: RemoteRequest | null;
   /** mise en forme copiée (Ctrl+Alt+C), non persistée */
@@ -298,6 +301,7 @@ export const useStore = create<State & Actions>()((set, get) => ({
   dirty: false,
   fitRequest: 0,
   promptAsk: null,
+  outsideAsk: null,
   remoteRequest: null,
   styleClip: null,
 

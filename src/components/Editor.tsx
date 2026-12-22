@@ -11,6 +11,10 @@ import { shapeDef } from '../render/shapes';
 import { conditionHolds } from '../render/resolve';
 import { promptsVersion, onPromptsChange } from '../prompts';
 import { ContextMenu, type CtxMenuState } from './ContextMenu';
+import { AlertTriangle } from 'lucide-react';
+import { outsideContent } from '../render/printArea';
+import { showOutside } from '../outsideGuard';
+import { elementLabel } from '../elements';
 import { t } from '../i18n';
 
 const RULER = 22;
@@ -260,6 +264,9 @@ export function Editor() {
       }
     return out;
   }, [doc, previewRow, preview]);
+
+  // texte ou code hors de l'étiquette (étiquette affichée) : signalé tout de suite, bloqué à l'impression
+  const outside = useMemo(() => outsideContent(doc, [previewRow]), [doc, previewRow, imgVersion, pv]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // aperçu : positions effectives (ancres verticales « remonter sous… » appliquées pour la ligne affichée)
   const flowY = useMemo(() => {
@@ -841,6 +848,10 @@ export function Editor() {
           {!preview && (
             <Group x={ox} y={oy} scaleX={zoom} scaleY={zoom} listening={false}>
               {doc.round && <Rect width={W} height={H} stroke="#b8c0d4" strokeWidth={1 / zoom} dash={[4 / zoom, 4 / zoom]} />}
+              {outside.map(({ el }) => {
+                const b = aabb(el, heightOf(el));
+                return <Rect key={'out' + el.id} name="outside-mark" x={b.x} y={b.y} width={b.w} height={b.h} stroke="#e53e3e" strokeWidth={2 / zoom} dash={[8 / zoom, 4 / zoom]} fill="rgba(229,62,62,0.08)" />;
+              })}
               {incoMarks.map(({ el, current }) => {
                 const b = aabb(el, heightOf(el));
                 const p = 3 / zoom;
@@ -928,6 +939,11 @@ export function Editor() {
           />
         </Layer>
       </Stage>
+      {outside.length > 0 && (
+        <button className="outside-warn" style={{ left: (area.l + area.r) / 2, bottom: Math.max(12, size.h - area.b - 44) }} onClick={() => showOutside(outside)} title={outside.map((i) => elementLabel(i.el)).join('\n')}>
+          <AlertTriangle size={16} /> {t('Hors de la zone d’impression : {n} élément(s)', { n: outside.length })}
+        </button>
+      )}
       {editingEl && editingEl.type === 'text' && (
         <TextOverlay el={editingEl} ox={ox} oy={oy} zoom={zoom} h={heightOf(editingEl)} />
       )}

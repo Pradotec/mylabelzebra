@@ -1453,3 +1453,33 @@ input[type='range'] {
   max-height: 180px;
   overflow: auto;
 }
+
+/* texte ou code hors de l'étiquette */
+.outside-warn {
+  width: max-content;
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #c53030;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(22, 33, 62, 0.25);
+}
+.outside-list {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+.outside-list li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}

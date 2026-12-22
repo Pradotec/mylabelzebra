@@ -11,7 +11,7 @@ import { SimpleToolbar } from './components/SimpleToolbar';
 import { Editor } from './components/Editor';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { ZplViewer, openZplViewer } from './components/ZplViewer';
-import { SavedLabels, HelpModal, PrintDialog, ExportDialog, ZebraPanel, SheetsDialog, BarcodeTool, QrTool, PromptDialog, HistoryModal } from './components/Modals';
+import { SavedLabels, HelpModal, PrintDialog, ExportDialog, ZebraPanel, SheetsDialog, BarcodeTool, QrTool, PromptDialog, OutsideDialog, HistoryModal } from './components/Modals';
 import { CarrierDialogHost, useCarrier, openCarrierWithFiles } from './components/CarrierDialog';
 import { NutritionDialogHost } from './components/NutritionDialog';
 import { Dropdown } from './components/ui';
@@ -205,6 +205,11 @@ function useShortcuts() {
       const tg = e.target as HTMLElement;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
       const st = useStore.getState();
+      // fenêtre ouverte (y compris saisie des champs et alerte « hors zone ») : aucun raccourci derrière
+      if (st.promptAsk || st.outsideAsk) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') e.preventDefault();
+        return;
+      }
       if (st.modal) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
@@ -296,7 +301,8 @@ function useShortcuts() {
     const onPaste = (e: ClipboardEvent) => {
       const tg = e.target as HTMLElement;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
-      if (useStore.getState().modal) return;
+      const s = useStore.getState();
+      if (s.modal || s.promptAsk || s.outsideAsk) return;
       const items = Array.from(e.clipboardData?.items || []);
       const img = items.find((i) => i.type.startsWith('image/'));
       if (img) {
@@ -442,6 +448,7 @@ export default function App() {
       <CarrierDialogHost />
       <NutritionDialogHost />
       <PromptDialog />
+      <OutsideDialog />
       <RemoteBanner />
       <ProgressOverlay />
       <Toasts />

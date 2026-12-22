@@ -57,6 +57,18 @@ Après une impression Zebra du lot, le départ de la numérotation avance automa
 
 > Zebra Browser Print n’a pas pu être testé faute d’imprimante. La lecture des réglages et des états repose sur la documentation ZPL (`~HI`, `^HH`, `~HS`).
 
+## Texte hors de la zone d’impression
+
+Un texte, un code-barres, un QR, une marque ou le texte d’un tableau qui dépasse de l’étiquette serait coupé. L’application le signale à trois moments :
+
+- **dans l’éditeur** : cadre rouge sur l’élément et bouton rouge *Hors de la zone d’impression* ; un clic sélectionne les éléments ;
+- **dans la fenêtre Imprimer** : message avec le bouton *Corriger* ;
+- **au moment d’imprimer** (bouton Imprimer, Ctrl+P, planches, mode poste) : l’impression est **bloquée**. Toutes les étiquettes du lot sont vérifiées, avec leurs données. On choisit *Corriger*, *Annuler* ou *Imprimer quand même*.
+
+Une impression demandée par un autre outil se met en pause dans la file d’impression. Un export (PDF, image, ZPL…) n’est pas bloqué, un message prévient seulement. Une réimpression depuis l’historique n’est pas revérifiée.
+
+Le contrôle porte sur ce qui est imprimé, pas sur la boîte de l’élément, avec 0,25 mm de tolérance. Les formes et les images ne sont pas contrôlées (fond perdu). Les marges non imprimables propres à chaque imprimante ne sont pas connues de l’application.
+
 ## Autres langages : EPL / ESim, Direct Protocol, IPL
 
 En plus du ZPL, MyLabelZebra imprime directement sur les imprimantes qui parlent :
