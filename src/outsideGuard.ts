@@ -1,5 +1,6 @@
 /**
- * Garde-fou avant impression : un texte ou un code qui sort de l'étiquette bloque le
+ * Garde-fou avant impression : un texte ou un code qui sort de l'étiquette, ou un texte
+ * coupé par son cadre, bloque le
  * travail tant que l'utilisateur n'a pas choisi (corriger, annuler, imprimer quand même).
  */
 import { useStore } from './store';
@@ -15,7 +16,9 @@ const signature = (doc: LabelDoc, items: OutsideItem[]) => JSON.stringify([doc.i
 
 export function outsideMessage(items: OutsideItem[]): string {
   const names = items.slice(0, 3).map((i) => `« ${elementLabel(i.el)} »`).join(', ') + (items.length > 3 ? '…' : '');
-  return t('Attention : texte ou code hors de la zone d’impression ({l}), {n} étiquette(s) concernée(s).', { l: names, n: outsideLabels(items) });
+  const vars = { l: names, n: outsideLabels(items) };
+  if (items.every((i) => i.reason === 'cut')) return t('Attention : texte coupé par son cadre ({l}), {n} étiquette(s) concernée(s).', vars);
+  return t('Attention : texte ou code hors de la zone d’impression ({l}), {n} étiquette(s) concernée(s).', vars);
 }
 
 /**

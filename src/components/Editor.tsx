@@ -941,7 +941,7 @@ export function Editor() {
       </Stage>
       {outside.length > 0 && (
         <button className="outside-warn" style={{ left: (area.l + area.r) / 2, bottom: Math.max(12, size.h - area.b - 44) }} onClick={() => showOutside(outside)} title={outside.map((i) => elementLabel(i.el)).join('\n')}>
-          <AlertTriangle size={16} /> {t('Hors de la zone d’impression : {n} élément(s)', { n: outside.length })}
+          <AlertTriangle size={16} /> {outside.every((o) => o.reason === 'cut') ? t('Texte coupé par son cadre : {n} élément(s)', { n: outside.length }) : t('Hors de la zone d’impression : {n} élément(s)', { n: outside.length })}
         </button>
       )}
       {editingEl && editingEl.type === 'text' && (

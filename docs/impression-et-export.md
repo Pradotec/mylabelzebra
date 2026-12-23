@@ -57,7 +57,7 @@ Après une impression Zebra du lot, le départ de la numérotation avance automa
 
 > Zebra Browser Print n’a pas pu être testé faute d’imprimante. La lecture des réglages et des états repose sur la documentation ZPL (`~HI`, `^HH`, `~HS`).
 
-## Texte hors de la zone d’impression
+## Texte hors de la zone d’impression ou coupé
 
 Un texte, un code-barres, un QR, une marque ou le texte d’un tableau qui dépasse de l’étiquette serait coupé. L’application le signale à trois moments :
 
@@ -66,6 +66,8 @@ Un texte, un code-barres, un QR, une marque ou le texte d’un tableau qui dépa
 - **au moment d’imprimer** (bouton Imprimer, Ctrl+P, planches, mode poste) : l’impression est **bloquée**. Toutes les étiquettes du lot sont vérifiées, avec leurs données. On choisit *Corriger*, *Annuler* ou *Imprimer quand même*.
 
 Une impression demandée par un autre outil se met en pause dans la file d’impression. Un export (PDF, image, ZPL…) n’est pas bloqué, un message prévient seulement. Une réimpression depuis l’historique n’est pas revérifiée.
+
+Un texte **coupé par son propre cadre** (lignes ou mots perdus, même remplacés par « … ») ou par sa cellule de tableau est signalé et bloqué de la même façon : agrandissez le cadre, réduisez le texte ou choisissez un ajustement automatique.
 
 Le contrôle porte sur ce qui est imprimé, pas sur la boîte de l’élément, avec 0,25 mm de tolérance. Les formes et les images ne sont pas contrôlées (fond perdu). Les marges non imprimables propres à chaque imprimante ne sont pas connues de l’application.
 

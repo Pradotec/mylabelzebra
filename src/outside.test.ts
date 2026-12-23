@@ -9,7 +9,7 @@ vi.mock('./actions', async (orig) => ({
 import { outsideContent } from './render/printArea';
 import { startJob } from './jobs';
 import { useStore } from './store';
-import { newDoc, makeText, makeShape } from './elements';
+import { newDoc, makeText, makeShape, makeTable } from './elements';
 import { TEMPLATES, demoDoc } from './templates';
 import type { LabelDoc, TextEl } from './types';
 
@@ -49,8 +49,35 @@ describe('texte hors de la zone d’impression', () => {
     expect(ids({ ...doc({ x: 5, y: 2 }), round: true })).toEqual(['t1']);
     expect(ids({ ...doc({ x: 150, y: 85 }), round: true })).toEqual([]);
   });
+  const reasons = (d: LabelDoc) => outsideContent(d, [0]).map((i) => i.reason);
+  const long = 'Boulon hexagonal inox très long avec rondelle et écrou';
+  it('texte coupé par son propre cadre, avec ou sans « … »', () => {
+    for (const ellipsis of [true, false]) {
+      expect(reasons(doc({ fit: 'none', w: 100, h: 35, ellipsis }, long))).toEqual(['cut']);
+      expect(reasons(doc({ fit: 'shrinkLine', w: 60, h: 35, minFontSize: 28, ellipsis }, long))).toEqual(['cut']);
+      expect(reasons(doc({ fit: 'wrapGrow', w: 100, y: 5, maxLines: 1, ellipsis }, long))).toEqual(['cut']);
+    }
+    expect(reasons(doc({ fit: 'none', h: 10 }))).toEqual(['cut']); // ligne plus haute que le cadre
+  });
+  it('texte réduit ou à la ligne qui tient dans son cadre : rien', () => {
+    expect(reasons(doc({ fit: 'wrapShrink', w: 300, h: 100, minFontSize: 5 }, long))).toEqual([]);
+    expect(reasons(doc({ fit: 'none', w: 200, h: 35 }))).toEqual([]);
+  });
+  it('hors de l’étiquette l’emporte sur coupé', () => {
+    expect(reasons(doc({ fit: 'none', x: 380, w: 100, h: 35 }, long))).toEqual(['outside']);
+  });
+  it('tableau : texte plus large que sa cellule', () => {
+    const d = doc({});
+    const tb = { ...makeTable(d, 1, 2), id: 'tb', x: 10, y: 10, w: 200, h: 50, fontSize: 20 };
+    d.elements = [{ ...tb, cells: [['A', 'B']] }];
+    expect(reasons(d)).toEqual([]);
+    d.elements = [{ ...tb, cells: [[long, 'B']] }];
+    expect(reasons(d)).toEqual(['cut']);
+  });
   it('aucune fausse alerte sur les modèles fournis', () => {
-    const bad = [{ id: 'démo', d: demoDoc() }, ...TEMPLATES.map((m) => ({ id: m.id, d: m.build() }))].map(({ id, d }) => [id, ids(d)] as const).filter(([, l]) => l.length);
+    // « nutrition » : les largeurs simulées des tests sont plus grandes que celles d'Arial ;
+    // avec la vraie police, « 1 520 kJ / 360 kcal » (158 u) tient dans sa cellule (182 u)
+    const bad = [{ id: 'démo', d: demoDoc() }, ...TEMPLATES.map((m) => ({ id: m.id, d: m.build() }))].map(({ id, d }) => [id, outsideContent(d, [0]).filter((i) => !(id === 'nutrition' && i.reason === 'cut')).map((i) => i.el.id)] as const).filter(([, l]) => l.length);
     expect(bad).toEqual([]);
   });
 });

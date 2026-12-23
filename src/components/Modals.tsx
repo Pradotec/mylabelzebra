@@ -131,9 +131,10 @@ export function OutsideDialog() {
   useEffect(() => setAlways(false), [ask]);
   if (!ask) return null;
   const n = outsideLabels(ask.items);
+  const onlyCut = ask.items.every((i) => i.reason === 'cut');
   return (
     <Modal
-      title={t('Attention : texte hors de la zone d’impression')}
+      title={onlyCut ? t('Attention : texte coupé') : t('Attention : texte hors de la zone d’impression')}
       icon={<AlertTriangle size={20} color="var(--err)" />}
       onClose={() => ask.resolve('cancel')}
       footer={
@@ -152,11 +153,11 @@ export function OutsideDialog() {
         </>
       }
     >
-      <p style={{ marginTop: 0 }}>{t('Impression bloquée : ces éléments dépassent de l’étiquette et seraient coupés.')}</p>
+      <p style={{ marginTop: 0 }}>{t('Impression bloquée : ces éléments ne seraient pas imprimés en entier.')}</p>
       <ul className="outside-list">
         {ask.items.slice(0, 8).map((i) => (
           <li key={i.el.id}>
-            <b>{elementLabel(i.el)}</b>
+            <b>{elementLabel(i.el)}</b> : {i.reason === 'cut' ? t('coupé par son cadre (agrandissez le cadre ou réduisez le texte)') : t('dépasse de l’étiquette')}
             {ask.total > 1 && <span className="hint"> — {t('{n} étiquette(s) sur {t}', { n: i.indices.length, t: ask.total })}</span>}
           </li>
         ))}

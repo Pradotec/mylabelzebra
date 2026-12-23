@@ -1,5 +1,6 @@
 /**
- * Zone d'impression : textes et codes qui sortent de l'étiquette (ils seraient coupés).
+ * Zone d'impression : textes et codes qui sortent de l'étiquette, et textes coupés par leur
+ * propre cadre ou leur cellule de tableau (lignes ou mots perdus, « … » compris).
  * On mesure ce qui est réellement imprimé (lignes de texte, barres), pas la boîte de
  * l'élément : une boîte vide qui dépasse ne gêne pas. Les formes et les images ne sont pas
  * contrôlées : un fond perdu est souvent voulu.
@@ -41,16 +42,26 @@ const clip = (b: Box, c: Box): Box | null => {
   return w > 0 && h > 0 ? { x, y, w, h } : null;
 };
 
+/** Ce qui est imprimé d'un élément, et si son cadre en coupe une partie */
+interface Content {
+  boxes: Box[];
+  cut: boolean;
+}
+const whole = (...boxes: Box[]): Content => ({ boxes, cut: false });
+/** L'encre `b`, rognée en `c`, perd-elle plus que la tolérance ? */
+const loses = (b: Box, c: Box | null) => !c || b.w - c.w > TOL || b.h - c.h > TOL;
+
 const alignedX = (align: string, left: number, center: number, right: number, w: number) => (align === 'center' ? center - w / 2 : align === 'right' ? right - w : left);
 
-function textBoxes(el: TextEl, text: string, extra?: string[]): Box[] {
-  if (!text.trim()) return [];
-  if (isCurved(el)) return [{ x: 0, y: 0, w: el.w, h: el.h }];
+function textBoxes(el: TextEl, text: string, extra?: string[]): Content {
+  if (!text.trim()) return whole();
+  if (isCurved(el)) return whole({ x: 0, y: 0, w: el.w, h: el.h });
   const L = layoutText(el, text, extra);
   const font = fontString(el, L.fontSize);
   const oy = textOffsetY(el, L);
   const own = { x: 0, y: 0, w: el.w, h: L.h };
   const out: Box[] = [];
+  let cut = L.truncated;
   L.lines.forEach((ln, i) => {
     if (!ln.text.trim()) return;
     const cy = oy + L.pad + i * L.lh + L.lh / 2;
@@ -60,14 +71,16 @@ function textBoxes(el: TextEl, text: string, extra?: string[]): Box[] {
     // boîte fixe : le texte est déjà rogné à la boîte
     const c = hasFixedHeight(el) ? clip(b, own) : b;
     if (c) out.push(c);
+    if (c !== b && loses(b, c)) cut = true;
   });
-  return out;
+  return { boxes: out, cut };
 }
 
-function tableBoxes(el: TableEl, rctx: ResolveCtx): Box[] {
+function tableBoxes(el: TableEl, rctx: ResolveCtx): Content {
   const cw = tableColumns(el);
   const rh = tableRows(el);
   const out: Box[] = [];
+  let cut = false;
   let y = 0;
   for (let r = 0; r < el.rows; r++) {
     let x = 0;
@@ -78,22 +91,24 @@ function tableBoxes(el: TableEl, rctx: ResolveCtx): Box[] {
         const [up, down] = inkSpan(txt, font, el.fontSize);
         const w = mctx!.measureText(txt).width;
         const pad = Math.max(0, el.strokeWidth) + el.fontSize * 0.3;
-        const c = clip({ x: alignedX(el.align, x + pad, x + cw[k] / 2, x + cw[k] - pad, w), y: y + rh[r] / 2 - up, w, h: up + down }, { x, y, w: cw[k], h: rh[r] });
+        const b = { x: alignedX(el.align, x + pad, x + cw[k] / 2, x + cw[k] - pad, w), y: y + rh[r] / 2 - up, w, h: up + down };
+        const c = clip(b, { x, y, w: cw[k], h: rh[r] });
         if (c) out.push(c);
+        if (loses(b, c)) cut = true;
       }
       x += cw[k];
     }
     y += rh[r];
   }
-  return out;
+  return { boxes: out, cut };
 }
 
 /** Zones imprimées d'un élément, dans son repère (avant miroir et rotation) */
-function contentBoxes(el: LabelElement, rctx: ResolveCtx): Box[] {
+function contentBoxes(el: LabelElement, rctx: ResolveCtx): Content {
   const ds = dpiScale(rctx.doc);
-  const matrix = (cols: number, rows: number): Box[] => {
+  const matrix = (cols: number, rows: number): Content => {
     const m = Math.max(1, Math.floor(Math.min(el.w / cols, el.h / rows) * ds)) / ds;
-    return [{ x: 0, y: 0, w: cols * m, h: rows * m }];
+    return whole({ x: 0, y: 0, w: cols * m, h: rows * m });
   };
   switch (el.type) {
     case 'text':
@@ -102,19 +117,19 @@ function contentBoxes(el: LabelElement, rctx: ResolveCtx): Box[] {
       return tableBoxes(el, rctx);
     case 'barcode': {
       const enc = encodeBarcode(resolveText(el.value, rctx), el.symbology);
-      if (enc.error !== undefined) return [];
+      if (enc.error !== undefined) return whole();
       if (enc.kind === 'matrix') return matrix(enc.cols, enc.rows);
       const g = linearGeometry(el.w, enc.modules, ds);
-      return [{ x: g.ox, y: 0, w: g.total, h: el.h }];
+      return whole({ x: g.ox, y: 0, w: g.total, h: el.h });
     }
     case 'qr': {
       const q = encodeQr(resolveText(qrPayload(el), rctx), el.level);
-      return q.error !== undefined ? [] : matrix(q.cols, q.rows);
+      return q.error !== undefined ? whole() : matrix(q.cols, q.rows);
     }
     case 'mark':
-      return [{ x: 0, y: 0, w: el.w, h: el.h }];
+      return whole({ x: 0, y: 0, w: el.w, h: el.h });
     default:
-      return [];
+      return whole();
   }
 }
 
@@ -125,8 +140,16 @@ function contentKey(el: LabelElement, rctx: ResolveCtx): string {
   return `${el.id}|${el.y}|${content}`;
 }
 
-function isOutside(el: LabelElement, rctx: ResolveCtx): boolean {
-  const boxes = contentBoxes(el, rctx);
+/** « outside » : sort de l'étiquette ; « cut » : coupé par son propre cadre ; null : tout est imprimé */
+export type LossReason = 'outside' | 'cut';
+
+function lossOf(el: LabelElement, rctx: ResolveCtx): LossReason | null {
+  const { boxes, cut } = contentBoxes(el, rctx);
+  if (isOutside(el, boxes, rctx)) return 'outside';
+  return cut ? 'cut' : null;
+}
+
+function isOutside(el: LabelElement, boxes: Box[], rctx: ResolveCtx): boolean {
   if (!boxes.length) return false;
   const { W, H } = labelSizeU(rctx.doc);
   const h = elementHeight(el, rctx);
@@ -155,28 +178,32 @@ function isOutside(el: LabelElement, rctx: ResolveCtx): boolean {
 export interface OutsideItem {
   /** élément du document */
   el: LabelElement;
+  reason: LossReason;
   /** étiquettes du lot concernées */
   indices: number[];
 }
 
-/** Textes et codes qui sortent de l'étiquette, pour les étiquettes demandées */
+/** Textes et codes imprimés incomplets (hors de l'étiquette ou coupés par leur cadre), pour les étiquettes demandées */
 export function outsideContent(doc: LabelDoc, indices: number[]): OutsideItem[] {
   if (!doc.elements.some((e) => e.type !== 'shape' && e.type !== 'image')) return [];
-  const seen = new Map<string, boolean>();
-  const found = new Map<string, number[]>();
+  const seen = new Map<string, LossReason | null>();
+  const found = new Map<string, { reason: LossReason; indices: number[] }>();
   for (const index of new Set(indices)) {
     const rctx = ctxFor(doc, index);
     for (const el of flowElements(doc, rctx)) {
       const key = contentKey(el, rctx);
       let out = seen.get(key);
-      if (out === undefined) seen.set(key, (out = isOutside(el, rctx)));
+      if (out === undefined) seen.set(key, (out = lossOf(el, rctx)));
       if (!out) continue;
-      const list = found.get(el.id);
-      if (list) list.push(index);
-      else found.set(el.id, [index]);
+      const f = found.get(el.id);
+      if (!f) found.set(el.id, { reason: out, indices: [index] });
+      else {
+        f.indices.push(index);
+        if (out === 'outside') f.reason = out;
+      }
     }
   }
-  return doc.elements.filter((e) => found.has(e.id)).map((el) => ({ el, indices: found.get(el.id)! }));
+  return doc.elements.filter((e) => found.has(e.id)).map((el) => ({ el, ...found.get(el.id)! }));
 }
 
 /** Nombre d'étiquettes distinctes concernées */
